@@ -1,0 +1,17 @@
+/**
+ * @epicweaver/rules-engine
+ *
+ * Deterministic tactical RPG rules engine. The LLM never computes mechanics;
+ * this package owns all dice, checks, combat, movement, conditions, initiative,
+ * and balance math (§12–§13).
+ */
+
+export * from "./rng.js";
+export * from "./dice.js";
+export * from "./checks.js";
+export * from "./movement.js";
+export * from "./combat.js";
+export * from "./conditions.js";
+export * from "./turn-state.js";
+export * from "./balance.js";
+export * from "./downing.js";

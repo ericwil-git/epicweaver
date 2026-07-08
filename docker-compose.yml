@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: epicweaver-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: epicweaver
+      POSTGRES_PASSWORD: epicweaver_dev
+      POSTGRES_DB: epicweaver
+    ports:
+      - "5432:5432"
+    volumes:
+      - epicweaver_pgdata:/var/lib/postgresql/data
+      - ./infra/scripts/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U epicweaver -d epicweaver"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  epicweaver_pgdata:

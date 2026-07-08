@@ -1,0 +1,174 @@
+/**
+ * Thin REST client for the EpicWeaver API (§19).
+ * Vite proxies /api to the backend in dev; same-origin in production.
+ */
+
+import type {
+  Campaign,
+  Character,
+  CreateCampaignResponse,
+  CreateSessionResponse,
+  JoinResponse,
+  ListSessionsResponse,
+  SelectCharacterResponse,
+  Session,
+  SessionListItem,
+  SessionSnapshot,
+  StartSessionResponse,
+} from "@epicweaver/shared-types";
+
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  // Only send a JSON content-type when there is actually a body, otherwise
+  // Fastify rejects the empty body ("Body cannot be empty…").
+  const headers: Record<string, string> = { ...(init?.headers as Record<string, string> ?? {}) };
+  if (init?.body != null) headers["content-type"] = "application/json";
+
+  const res = await fetch(path, { ...init, headers });
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      const body = (await res.json()) as { message?: string };
+      if (body.message) message = body.message;
+    } catch {
+      // ignore parse errors
+    }
+    throw new ApiClientError(message, res.status);
+  }
+  // No-content responses (e.g. 204 from DELETE) have no JSON body.
+  if (res.status === 204 || res.headers.get("content-length") === "0") {
+    return undefined as T;
+  }
+  return (await res.json()) as T;
+}
+
+export class ApiClientError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiClientError";
+  }
+}
+
+export const api = {
+  async createCampaign(ownerUserId: string, name: string): Promise<Campaign> {
+    const r = await request<CreateCampaignResponse>("/api/campaigns", {
+      method: "POST",
+      body: JSON.stringify({ ownerUserId, name }),
+    });
+    return r.campaign;
+  },
+
+  async listSessions(): Promise<SessionListItem[]> {
+    const r = await request<ListSessionsResponse>("/api/sessions");
+    return r.sessions;
+  },
+
+  async deleteSession(sessionId: string): Promise<void> {
+    await request<void>(`/api/sessions/${sessionId}`, { method: "DELETE" });
+  },
+
+  async seedAshes(campaignId: string): Promise<string> {
+    const r = await request<{ adventureId: string }>(
+      "/api/adventures/seed/ashes-of-old-watch",
+      { method: "POST", body: JSON.stringify({ campaignId }) },
+    );
+    return r.adventureId;
+  },
+
+  async createSession(adventureId: string): Promise<Session> {
+    const r = await request<CreateSessionResponse>("/api/sessions", {
+      method: "POST",
+      body: JSON.stringify({ adventureId }),
+    });
+    return r.session;
+  },
+
+  async startSession(sessionId: string): Promise<StartSessionResponse> {
+    return request<StartSessionResponse>(`/api/sessions/${sessionId}/start`, {
+      method: "POST",
+    });
+  },
+
+  async pauseSession(sessionId: string): Promise<Session> {
+    const r = await request<{ session: Session }>(
+      `/api/sessions/${sessionId}/pause`,
+      { method: "POST" },
+    );
+    return r.session;
+  },
+
+  async endSession(sessionId: string): Promise<Session> {
+    const r = await request<{ session: Session }>(
+      `/api/sessions/${sessionId}/end`,
+      { method: "POST" },
+    );
+    return r.session;
+  },
+
+  async snapshot(sessionId: string): Promise<SessionSnapshot> {
+    return request<SessionSnapshot>(`/api/sessions/${sessionId}/snapshot`);
+  },
+
+  async recap(sessionId: string): Promise<{ summary: string; nextHook: string | null }> {
+    const r = await request<{ summary: { summary: string; nextHook: string | null } }>(
+      `/api/sessions/${sessionId}/recap`,
+      { method: "POST" },
+    );
+    return r.summary;
+  },
+
+  async join(
+    roomCode: string,
+    nickname: string,
+    deviceType: "iphone" | "central" | "laptop",
+    clientId?: string,
+  ): Promise<JoinResponse> {
+    return request<JoinResponse>("/api/join", {
+      method: "POST",
+      body: JSON.stringify({ roomCode, nickname, deviceType, clientId }),
+    });
+  },
+
+  async advancePhase(
+    sessionId: string,
+    toPhase: string,
+  ): Promise<void> {
+    await request(`/api/sessions/${sessionId}/phase`, {
+      method: "POST",
+      body: JSON.stringify({ toPhase }),
+    });
+  },
+
+  async selectCharacter(
+    sessionId: string,
+    participantId: string,
+    archetypeKey: string,
+    name: string,
+  ): Promise<Character> {
+    const r = await request<SelectCharacterResponse>(
+      `/api/sessions/${sessionId}/characters/select`,
+      {
+        method: "POST",
+        body: JSON.stringify({ participantId, archetypeKey, name }),
+      },
+    );
+    return r.character;
+  },
+
+  /** One-shot bootstrap for the Admin studio: campaign → adventure → session. */
+  async bootstrapSession(): Promise<{ session: Session; roomCode: string }> {
+    const campaign = await api.createCampaign(
+      "00000000-0000-0000-0000-000000000001",
+      "Family Campaign",
+    );
+    const adventureId = await api.seedAshes(campaign.id);
+    const session = await api.createSession(adventureId);
+    const started = await api.startSession(session.id);
+    return { session: started.session, roomCode: started.roomCode };
+  },
+};

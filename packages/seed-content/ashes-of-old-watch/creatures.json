@@ -1,0 +1,55 @@
+{
+  "creatures": [
+    {
+      "key": "ash_scout",
+      "name": "Ash Scout",
+      "kind": "enemy",
+      "baseHp": 12,
+      "defense": 13,
+      "movement": 6,
+      "attack": { "name": "Ash bow", "attackBonus": 4, "damage": "1d6+2", "range": 8, "damageType": "piercing" },
+      "abilities": [
+        { "id": "cinder_veil", "name": "Cinder Veil", "slot": "minor", "description": "Gain partial cover.", "uses": 1 }
+      ],
+      "tactics": "Kites at range; uses Cinder Veil when pressed."
+    },
+    {
+      "key": "ember_touched_brute",
+      "name": "Ember-touched Brute",
+      "kind": "enemy",
+      "baseHp": 28,
+      "defense": 12,
+      "movement": 4,
+      "attack": { "name": "Molten maul", "attackBonus": 5, "damage": "1d12+3", "reach": 1, "damageType": "bludgeoning" },
+      "abilities": [
+        { "id": "overheat", "name": "Overheat", "slot": "primary", "description": "1-tile burst; DT 13 Agility or 2d6 fire + Staggered." }
+      ],
+      "tactics": "Charges the most heavily armored foe; triggers Overheat when surrounded."
+    },
+    {
+      "key": "gloom_hound",
+      "name": "Gloom Hound",
+      "kind": "enemy",
+      "baseHp": 9,
+      "defense": 14,
+      "movement": 8,
+      "attack": { "name": "Bite", "attackBonus": 5, "damage": "1d6+2", "reach": 1, "damageType": "piercing" },
+      "abilities": [],
+      "tactics": "Gains Edge when flanking with another hound."
+    },
+    {
+      "key": "hollow_warden",
+      "name": "Hollow Warden",
+      "kind": "boss",
+      "baseHp": 45,
+      "defense": 15,
+      "movement": 5,
+      "attack": { "name": "Rusted glaive", "attackBonus": 6, "damage": "1d10+4", "reach": 2, "damageType": "slashing" },
+      "abilities": [
+        { "id": "ashen_roar", "name": "Ashen Roar", "slot": "primary", "description": "3-tile radius; DT 14 Insight or Frightened.", "uses": 1 },
+        { "id": "cinder_nova", "name": "Cinder Nova", "slot": "reaction", "description": "At 50% HP, 2-tile burst, 2d8 fire, DT 15 Agility half." }
+      ],
+      "tactics": "Guards the cache; opens with Ashen Roar, holds Cinder Nova until wounded."
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { api } from "../lib/api-client.js";
+import { store, useClientState } from "../lib/state-store.js";
+import { useRealtime } from "../lib/useRealtime.js";
+import { speakNarration, unlockAudio } from "../lib/audio.js";
+import { MapGrid } from "../components/MapGrid.js";
+
+/**
+ * Shared table / TV display (§20.1). Public game state only — never renders
+ * private messages, DM controls, or hidden facts. Connects as a central device.
+ */
+export function TableRoute() {
+  const { sessionId } = useParams();
+  const [search] = useSearchParams();
+  const [roomCode, setRoomCode] = useState<string | null>(search.get("room"));
+
+  // If we weren't handed the room code, fetch it from the snapshot.
+  useEffect(() => {
+    if (roomCode || !sessionId) return;
+    void api.snapshot(sessionId).then((s) => {
+      setRoomCode(s.session.roomCode);
+      store.applySnapshot(s);
+    });
+  }, [sessionId, roomCode]);
+
+  const opts = useMemo(
+    () => (roomCode ? { roomCode, deviceType: "central" as const } : null),
+    [roomCode],
+  );
+  useRealtime(opts);
+
+  const connection = useClientState((s) => s.connection);
+  const phase = useClientState((s) => s.phase);
+  const title = useClientState((s) => s.adventureTitle);
+  const participants = useClientState((s) => s.participants);
+  const characters = useClientState((s) => s.characters);
+  const presence = useClientState((s) => s.presence);
+  const narration = useClientState((s) => s.narration);
+  const recap = useClientState((s) => s.recap);
+  const [recapBusy, setRecapBusy] = useState(false);
+  const [beginBusy, setBeginBusy] = useState(false);
+
+  // Pre-play phases where the adventure hasn't started yet.
+  const preplay = phase === "character_select" || phase === "scene_intro";
+
+  async function beginAdventure() {
+    if (!sessionId) return;
+    setBeginBusy(true);
+    try {
+      // Walk the golden path to the first playable turn.
+      if (phase === "character_select") {
+        await api.advancePhase(sessionId, "scene_intro");
+      }
+      await api.advancePhase(sessionId, "exploration_turn");
+    } catch {
+      /* ignore */
+    } finally {
+      setBeginBusy(false);
+    }
+  }
+
+  async function wrapUp() {
+    if (!sessionId) return;
+    setRecapBusy(true);
+    try {
+      await api.recap(sessionId);
+    } catch {
+      /* ignore */
+    } finally {
+      setRecapBusy(false);
+    }
+  }
+
+  // Browsers block audio until a user gesture; unlock on the first interaction
+  // so narration can be spoken automatically thereafter.
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  // Central device speaks each new narration beat aloud (server TTS or browser
+  // fallback). Narration now replaces per beat, so speak on change, not growth.
+  const lastSpokenRef = useRef("");
+  const [muted, setMuted] = useState(false);
+  useEffect(() => {
+    if (muted || !sessionId) return;
+    const text = narration.trim();
+    if (text && text !== lastSpokenRef.current) {
+      lastSpokenRef.current = text;
+      void speakNarration(sessionId, text);
+    }
+  }, [narration, muted, sessionId]);
+
+  return (
+    <main className="screen table">
+      <header className="table-header">
+        <h1>{title ?? "The Table"}</h1>
+        <div className="badges">
+          {roomCode && <span className="badge">Room {roomCode}</span>}
+          <span className={`badge conn-${connection}`}>{connection}</span>
+          {phase && <span className="badge">{phase.replace(/_/g, " ")}</span>}
+          <button
+            type="button"
+            className="badge mute-toggle"
+            onClick={() => {
+              unlockAudio();
+              setMuted((m) => !m);
+            }}
+            title="Toggle table narration audio"
+          >
+            {muted ? "🔇 muted" : "🔊 audio"}
+          </button>
+        </div>
+      </header>
+
+      <div className="table-body">
+        <section className="map-panel">
+          <MapGrid gridW={12} gridH={10} />
+        </section>
+
+        <aside className="side-panel">
+          <h3>Party</h3>
+          <ul className="party-list">
+            {characters.length === 0 && <li className="hint">Awaiting heroes…</li>}
+            {characters.map((c) => (
+              <li key={c.id}>
+                <strong>{c.name}</strong> <span className="archetype">{c.archetype}</span>
+                <span className="hp">
+                  {c.currentHp}/{c.maxHp} HP
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <h3>Connected</h3>
+          <ul className="presence-list">
+            {participants.map((p) => (
+              <li key={p.id}>
+                <span className={presence[p.id] === "disconnected" ? "dot off" : "dot on"} />
+                {p.deviceType}
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
+
+      <footer className="narration">
+        <p>{narration || "The tale awaits its first words…"}</p>
+      </footer>
+
+      {recap ? (
+        <section className="recap-panel">
+          <h2>Session Recap</h2>
+          <p>{recap.summary}</p>
+          {recap.nextHook && (
+            <p className="next-hook">
+              <strong>Next time:</strong> {recap.nextHook}
+            </p>
+          )}
+        </section>
+      ) : (
+        <div className="table-actions">
+          {preplay ? (
+            <button type="button" onClick={beginAdventure} disabled={beginBusy}>
+              {beginBusy ? "Starting…" : "Begin Adventure"}
+            </button>
+          ) : (
+            <button type="button" onClick={wrapUp} disabled={recapBusy}>
+              {recapBusy ? "Writing Recap…" : "Wrap Up & Recap"}
+            </button>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,454 @@
+/**
+ * Core domain types for EpicWeaver.
+ *
+ * These mirror the entities described in the MVP Implementation Plan (§12, §15, §17).
+ * Authority legend:
+ *  - Author:  pre-session authored definitions
+ *  - Player:  player-owned persistent state
+ *  - Engine:  deterministic runtime authority
+ *  - LLM:     text only
+ *  - System:  infrastructure / session plumbing
+ */
+
+// ---------------------------------------------------------------------------
+// Primitives
+// ---------------------------------------------------------------------------
+
+export type Uuid = string;
+export type IsoTimestamp = string;
+
+export interface GridPosition {
+  x: number;
+  y: number;
+}
+
+// ---------------------------------------------------------------------------
+// Attributes, skills, difficulty (§12.1–12.3)
+// ---------------------------------------------------------------------------
+
+export type AttributeName =
+  | "might"
+  | "agility"
+  | "endurance"
+  | "intellect"
+  | "insight"
+  | "presence";
+
+export type AttributeBlock = Record<AttributeName, number>;
+
+export type SkillTier = "untrained" | "trained" | "expert" | "master";
+
+export const SKILL_TIER_BONUS: Record<SkillTier, number> = {
+  untrained: 0,
+  trained: 2,
+  expert: 4,
+  master: 6,
+};
+
+export type DifficultyLabel =
+  | "easy"
+  | "routine"
+  | "tough"
+  | "hard"
+  | "heroic"
+  | "legendary";
+
+export const DIFFICULTY_TARGET: Record<DifficultyLabel, number> = {
+  easy: 8,
+  routine: 11,
+  tough: 14,
+  hard: 17,
+  heroic: 20,
+  legendary: 24,
+};
+
+/** Roll advantage model. Edge = keep higher of 2d20; Hindrance = keep lower. */
+export type RollBias = "none" | "edge" | "hindrance";
+
+// ---------------------------------------------------------------------------
+// Conditions (§12.7)
+// ---------------------------------------------------------------------------
+
+export type ConditionName =
+  | "staggered"
+  | "slowed"
+  | "weakened"
+  | "bleeding"
+  | "frightened"
+  | "prone"
+  | "hidden"
+  | "guarded";
+
+export interface ActiveCondition {
+  condition: ConditionName;
+  /** Remaining duration in rounds; null means "until cleared by a trigger". */
+  remainingRounds: number | null;
+  sourceId?: Uuid;
+  /** Set damage per tick for effects like bleeding. */
+  tickDamage?: number;
+}
+
+// ---------------------------------------------------------------------------
+// Tone & safety (§9)
+// ---------------------------------------------------------------------------
+
+export type ToneMode =
+  | "family_adventure"
+  | "teen_fantasy"
+  | "classic_heroic"
+  | "dark_fantasy"
+  | "macabre_adult";
+
+export type IntensityLevel = "none" | "low" | "medium" | "high";
+export type CharacterDeathRule =
+  | "always_stabilize"
+  | "unconscious_risk"
+  | "permadeath";
+
+export interface SafetyProfile {
+  tone: ToneMode;
+  gore: IntensityLevel;
+  horror: IntensityLevel;
+  profanity: IntensityLevel;
+  romance: "disabled" | "enabled";
+  pvp: "disabled" | "enabled";
+  characterDeath: CharacterDeathRule;
+  defeatedFoes?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Authoring entities (§15.2)
+// ---------------------------------------------------------------------------
+
+export interface Campaign {
+  id: Uuid;
+  ownerUserId: Uuid;
+  name: string;
+  createdAt: IsoTimestamp;
+}
+
+export interface StoryBeat {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface Adventure {
+  id: Uuid;
+  campaignId: Uuid;
+  title: string;
+  tone: ToneMode;
+  bible: AdventureBible;
+  spine: StoryBeat[];
+  safetyProfile: SafetyProfile;
+  createdAt: IsoTimestamp;
+}
+
+export interface AdventureBible {
+  title: string;
+  tone: ToneMode;
+  startingLocation: string;
+  world: string;
+  mainConflict: string;
+  antagonist: string;
+  improvisationBoundaries: string[];
+  safetyNotes: string;
+}
+
+export type CreatureKind = "npc" | "enemy" | "boss";
+
+export interface AttackDef {
+  name: string;
+  attackBonus: number;
+  /** Damage dice expression, e.g. "1d8+4". */
+  damage: string;
+  /** Optional weapon range in tiles for ranged attacks. */
+  range?: number;
+  /** Optional reach in tiles for melee attacks (default 1). */
+  reach?: number;
+  damageType?: string;
+}
+
+export interface AbilityDef {
+  id: string;
+  name: string;
+  slot: "primary" | "minor" | "reaction" | "movement";
+  description: string;
+  /** Uses per scene/fight; undefined means unlimited. */
+  uses?: number;
+}
+
+export interface CreatureTemplate {
+  id: Uuid;
+  adventureId: Uuid;
+  name: string;
+  kind: CreatureKind;
+  baseHp: number;
+  defense: number;
+  movement: number;
+  attack: AttackDef;
+  abilities: AbilityDef[];
+  tactics?: string;
+}
+
+export type TerrainKind = "normal" | "difficult" | "impassable" | "cover_partial" | "cover_heavy";
+
+export interface TerrainCell {
+  x: number;
+  y: number;
+  kind: TerrainKind;
+}
+
+export interface MapTemplate {
+  id: string;
+  gridW: number;
+  gridH: number;
+  terrain: TerrainCell[];
+  entryZone: GridPosition[];
+}
+
+export interface EncounterCreaturePlacement {
+  templateId: string;
+  position: GridPosition;
+  /** Dormant creatures activate on a trigger rather than at combat start. */
+  dormant?: boolean;
+}
+
+export interface EncounterTemplate {
+  id: string;
+  name: string;
+  hook: string;
+  mapTemplateId: string;
+  placements: EncounterCreaturePlacement[];
+  clue?: string;
+  secret?: string;
+  twist?: string;
+  possibleEndings: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Player-owned entities (§15.2)
+// ---------------------------------------------------------------------------
+
+export interface Player {
+  id: Uuid;
+  campaignId: Uuid;
+  displayName: string;
+}
+
+export interface Character {
+  id: Uuid;
+  playerId: Uuid;
+  campaignId: Uuid;
+  name: string;
+  archetype: string;
+  attributes: AttributeBlock;
+  skills: Record<string, SkillTier>;
+  maxHp: number;
+  currentHp: number;
+  defense: number;
+  movement: number;
+  abilities: AbilityDef[];
+  inventory: InventoryItem[];
+  level: number;
+}
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  quantity: number;
+  description?: string;
+}
+
+/** Starter archetype definition from seed content (§22.3). */
+export interface Archetype {
+  key: string;
+  name: string;
+  attributes: AttributeBlock;
+  maxHp: number;
+  defense: number;
+  movement: number;
+  abilities: AbilityDef[];
+}
+
+// ---------------------------------------------------------------------------
+// Runtime entities (§15.2)
+// ---------------------------------------------------------------------------
+
+export type SessionStatus = "active" | "paused" | "ended";
+
+export type SessionPhase =
+  | "created"
+  | "lobby"
+  | "character_select"
+  | "scene_intro"
+  | "exploration_turn"
+  | "roll_pending"
+  | "combat_start"
+  | "combat_turn"
+  | "human_dm_review"
+  | "narration_streaming"
+  | "recap"
+  | "paused"
+  | "ended";
+
+export interface Session {
+  id: Uuid;
+  adventureId: Uuid;
+  status: SessionStatus;
+  phase: SessionPhase;
+  roomCode: string;
+  currentSceneId: Uuid | null;
+  lastSeq: number;
+  createdAt: IsoTimestamp;
+}
+
+export interface Scene {
+  id: Uuid;
+  sessionId: Uuid;
+  title: string;
+  description: string | null;
+  mapInstanceId: Uuid | null;
+  createdAt: IsoTimestamp;
+}
+
+export type ParticipantRole = "player" | "human_dm";
+export type DeviceType = "iphone" | "central" | "laptop";
+
+export interface ParticipantSession {
+  id: Uuid;
+  sessionId: Uuid;
+  playerId: Uuid;
+  role: ParticipantRole;
+  deviceType: DeviceType;
+  connectionId: string | null;
+  joinedAt: IsoTimestamp;
+}
+
+export interface CreatureInstance {
+  id: Uuid;
+  sessionId: Uuid;
+  templateId: Uuid;
+  encounterId: Uuid | null;
+  currentHp: number;
+  conditions: ActiveCondition[];
+  position: GridPosition | null;
+  defeated: boolean;
+}
+
+export interface MapInstance {
+  id: Uuid;
+  sessionId: Uuid;
+  gridW: number;
+  gridH: number;
+  terrain: TerrainCell[];
+  revealed: string[];
+}
+
+export type TokenKind = "character" | "creature";
+
+export interface Token {
+  id: Uuid;
+  mapInstanceId: Uuid;
+  kind: TokenKind;
+  refId: Uuid;
+  position: GridPosition;
+  version: number;
+}
+
+export interface TurnOrderEntry {
+  actorId: Uuid;
+  actorKind: TokenKind;
+  initiative: number;
+  agility: number;
+}
+
+export interface CombatState {
+  id: Uuid;
+  sessionId: Uuid;
+  round: number;
+  turnOrder: TurnOrderEntry[];
+  activeActorId: Uuid | null;
+  active: boolean;
+}
+
+/** Action-economy slots consumed on the active actor's turn (§12.5). */
+export interface TurnState {
+  activeActorId: Uuid;
+  movementRemaining: number;
+  primaryAvailable: boolean;
+  minorAvailable: boolean;
+  reactionAvailable: boolean;
+}
+
+export type DiceSource = "digital" | "physical";
+
+export interface RollModifier {
+  label: string;
+  value: number;
+}
+
+export interface DiceRoll {
+  id: Uuid;
+  sessionId: Uuid;
+  actorId: Uuid | null;
+  source: DiceSource;
+  faces: number;
+  raw: number;
+  modifiers: RollModifier[];
+  total: number;
+  outcome: string | null;
+  createdAt: IsoTimestamp;
+}
+
+export type MessageVisibility = "public" | "private";
+export type MessageAuthor = "ai" | "system" | "player";
+
+export interface Message {
+  id: Uuid;
+  sessionId: Uuid;
+  visibility: MessageVisibility;
+  toParticipantId: Uuid | null;
+  author: MessageAuthor;
+  body: string;
+  createdAt: IsoTimestamp;
+}
+
+export type PendingDecisionKind =
+  | "dm_approval"
+  | "roll"
+  | "clarification"
+  | "safety_review";
+
+export type PendingDecisionStatus =
+  | "pending"
+  | "approved"
+  | "overridden"
+  | "vetoed"
+  | "expired";
+
+export interface PendingDecision {
+  id: Uuid;
+  sessionId: Uuid;
+  kind: PendingDecisionKind;
+  payload: Record<string, unknown>;
+  status: PendingDecisionStatus;
+  createdAt: IsoTimestamp;
+  resolvedAt: IsoTimestamp | null;
+}
+
+export interface SessionSummary {
+  id: Uuid;
+  sessionId: Uuid;
+  summary: string;
+  nextHook: string | null;
+  createdAt: IsoTimestamp;
+}
+
+export interface GameEvent<TPayload = Record<string, unknown>> {
+  sessionId: Uuid;
+  seq: number;
+  type: string;
+  payload: TPayload;
+  createdAt: IsoTimestamp;
+}

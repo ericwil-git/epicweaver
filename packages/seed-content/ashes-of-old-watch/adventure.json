@@ -1,0 +1,41 @@
+{
+  "id": "ashes-of-old-watch",
+  "title": "Ashes of the Old Watch",
+  "tone": "family_adventure",
+  "bible": {
+    "title": "Ashes of the Old Watch",
+    "tone": "family_adventure",
+    "startingLocation": "Greenhollow, edge of the Ashen Reach",
+    "world": "A frontier where old protective wards are failing and ember-spirits stir.",
+    "mainConflict": "The region's seals are weakening; the watchtower is the first to break.",
+    "antagonist": "None fixed; the Hollow Warden is sympathetic.",
+    "improvisationBoundaries": [
+      "AI may invent minor NPCs, dialogue, and flavor.",
+      "AI may not alter the sealed-cache secret.",
+      "AI may not alter the Warden's true motive.",
+      "AI may not alter safety settings."
+    ],
+    "safetyNotes": "Low gore; defeated foes collapse into ash or flee; 0 HP means Downed and stabilized."
+  },
+  "spine": [
+    { "id": "beat_1", "title": "Villager Plea", "description": "Greenhollow villagers beg the party to drive off ash-cloaked raiders." },
+    { "id": "beat_2", "title": "Approach the Ashen Reach", "description": "The party crosses the frontier toward the failing watchtower." },
+    { "id": "beat_3", "title": "Exploration Choice", "description": "Scout, negotiate, charge, or inspect the signs." },
+    { "id": "beat_4", "title": "Ruined Approach", "description": "A Perception or Nature clue reveals the scorch-signs." },
+    { "id": "beat_5", "title": "Watchtower Combat", "description": "Ash Scouts and an Ember-touched Brute defend the tower." },
+    { "id": "beat_6", "title": "Cache Clue", "description": "The runes are a protective ward, not a lock." },
+    { "id": "beat_7", "title": "Hollow Warden Twist", "description": "The Warden guards a bound ember-spirit." },
+    { "id": "beat_8", "title": "Resolution", "description": "Re-seal, release, or negotiate." },
+    { "id": "beat_9", "title": "Recap and Next Hook", "description": "The night ends with a saved story recap." }
+  ],
+  "safetyProfile": {
+    "tone": "family_adventure",
+    "gore": "low",
+    "horror": "low",
+    "profanity": "none",
+    "romance": "disabled",
+    "pvp": "disabled",
+    "characterDeath": "always_stabilize",
+    "defeatedFoes": "collapse_into_ash_or_flee"
+  }
+}

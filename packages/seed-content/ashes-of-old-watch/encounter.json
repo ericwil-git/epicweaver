@@ -1,0 +1,20 @@
+{
+  "id": "embers-at-the-watchtower",
+  "name": "Embers at the Watchtower",
+  "mapTemplateId": "broken-watchtower",
+  "hook": "Greenhollow villagers beg the party to drive off ash-cloaked raiders haunting the old watchtower.",
+  "placements": [
+    { "templateId": "ash_scout", "position": { "x": 9, "y": 3 } },
+    { "templateId": "ash_scout", "position": { "x": 9, "y": 7 } },
+    { "templateId": "ember_touched_brute", "position": { "x": 8, "y": 5 } },
+    { "templateId": "hollow_warden", "position": { "x": 6, "y": 5 }, "dormant": true }
+  ],
+  "clue": "Perception/Arcana DT 13 reveals the scorch-runes form a protective ward, not a lock.",
+  "secret": "The 'raiders' are wardens keeping a bound ember-spirit sealed; the cache must stay closed.",
+  "twist": "Breaking the seal releases the spirit.",
+  "possibleEndings": [
+    "Re-seal and earn the wardens' trust.",
+    "Release the spirit and face escalation.",
+    "Discover truth and negotiate."
+  ]
+}

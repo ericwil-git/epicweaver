@@ -1,0 +1,94 @@
+{
+  "archetypes": [
+    {
+      "key": "bladebound_guardian",
+      "name": "Bladebound Guardian",
+      "attributes": { "might": 3, "agility": 1, "endurance": 3, "intellect": 0, "insight": 1, "presence": 1 },
+      "maxHp": 30,
+      "defense": 16,
+      "movement": 5,
+      "abilities": [
+        {
+          "id": "guardians_vow",
+          "name": "Guardian's Vow",
+          "slot": "reaction",
+          "description": "Redirect an attack on an adjacent ally to self; gain +2 Defense against it."
+        },
+        {
+          "id": "shield_break",
+          "name": "Shield Break",
+          "slot": "primary",
+          "description": "Ignore partial cover; target becomes Staggered on hit."
+        }
+      ]
+    },
+    {
+      "key": "ember_adept",
+      "name": "Ember Adept",
+      "attributes": { "might": 0, "agility": 2, "endurance": 1, "intellect": 4, "insight": 1, "presence": 1 },
+      "maxHp": 20,
+      "defense": 12,
+      "movement": 5,
+      "abilities": [
+        {
+          "id": "ember_bolt",
+          "name": "Ember Bolt",
+          "slot": "primary",
+          "description": "+6 attack, range 8, 1d8+4 fire."
+        },
+        {
+          "id": "cinder_burst",
+          "name": "Cinder Burst",
+          "slot": "primary",
+          "description": "2-tile radius; DT 14 Agility save or 2d6 fire, half on save.",
+          "uses": 3
+        }
+      ]
+    },
+    {
+      "key": "shadow_scout",
+      "name": "Shadow Scout",
+      "attributes": { "might": 1, "agility": 4, "endurance": 1, "intellect": 1, "insight": 2, "presence": 0 },
+      "maxHp": 22,
+      "defense": 14,
+      "movement": 6,
+      "abilities": [
+        {
+          "id": "ghost_step",
+          "name": "Ghost Step",
+          "slot": "minor",
+          "description": "Become Hidden if ending movement in cover."
+        },
+        {
+          "id": "precision_strike",
+          "name": "Precision Strike",
+          "slot": "primary",
+          "description": "Add +2d6 if attacking from Hidden or with Edge."
+        }
+      ]
+    },
+    {
+      "key": "wildsong_warden",
+      "name": "Wildsong Warden",
+      "attributes": { "might": 1, "agility": 2, "endurance": 2, "intellect": 1, "insight": 3, "presence": 2 },
+      "maxHp": 24,
+      "defense": 13,
+      "movement": 5,
+      "abilities": [
+        {
+          "id": "mend_wounds",
+          "name": "Mend Wounds",
+          "slot": "primary",
+          "description": "Heal ally 2d6+3.",
+          "uses": 3
+        },
+        {
+          "id": "snaring_vines",
+          "name": "Snaring Vines",
+          "slot": "primary",
+          "description": "Target makes DT 13 Might save or becomes Slowed; creates difficult terrain."
+        }
+      ]
+    }
+  ]
+}
