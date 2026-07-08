@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import type { AttackOutcome } from "@epicweaver/shared-types";
 import { useClientState } from "../lib/state-store.js";
 import { useRealtime } from "../lib/useRealtime.js";
-import { api } from "../lib/api-client.js";
+import { api, ApiClientError } from "../lib/api-client.js";
 import { startPtt, transcribe, playWhisperCue, startBrowserStt, sttBackendLikelyUnavailable, type PttRecorder, type BrowserSttSession } from "../lib/audio.js";
 import { DicePanel } from "../components/DicePanel.js";
 import { DMControls } from "../components/DMControls.js";
@@ -28,7 +28,6 @@ export function PlayerRoute() {
   const phase = useClientState((s) => s.phase);
   const characters = useClientState((s) => s.characters);
   const combat = useClientState((s) => s.combat);
-  const combatLog = useClientState((s) => s.combatLog);
   const privateMessages = useClientState((s) => s.privateMessages);
   const notifications = useClientState((s) => s.notifications);
 
@@ -36,6 +35,9 @@ export function PlayerRoute() {
   const isMyTurn = Boolean(
     combat?.active && mine && combat.activeActorId === mine.id,
   );
+  const activeName =
+    combat?.order.find((a) => a.actorId === combat.activeActorId)?.name ??
+    "another hero";
 
   const [utterance, setUtterance] = useState("");
   const [isDm, setIsDm] = useState(false);
@@ -44,6 +46,7 @@ export function PlayerRoute() {
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [attackBusy, setAttackBusy] = useState(false);
   const [lastHit, setLastHit] = useState<AttackOutcome | null>(null);
+  const [turnError, setTurnError] = useState<string | null>(null);
   const recorderRef = useRef<PttRecorder | null>(null);
   const sttRef = useRef<BrowserSttSession | null>(null);
 
@@ -53,8 +56,10 @@ export function PlayerRoute() {
     try {
       const outcome = await api.attack(sessionId, mine.id, targetId);
       if (outcome) setLastHit(outcome);
-    } catch {
-      /* ignore */
+    } catch (e) {
+      setTurnError(
+        e instanceof ApiClientError ? e.message : "Couldn't attack — try again.",
+      );
     } finally {
       setAttackBusy(false);
     }
@@ -73,6 +78,13 @@ export function PlayerRoute() {
     if (privateMessages.length > prevWhisperCount.current) playWhisperCue();
     prevWhisperCount.current = privateMessages.length;
   }, [privateMessages.length]);
+
+  // Auto-dismiss the transient "not your turn" notice.
+  useEffect(() => {
+    if (!turnError) return;
+    const t = setTimeout(() => setTurnError(null), 3500);
+    return () => clearTimeout(t);
+  }, [turnError]);
 
   async function startTalking() {
     setVoiceNote(null);
@@ -141,6 +153,16 @@ export function PlayerRoute() {
 
   function sendUtterance() {
     if (!sessionId || !utterance.trim()) return;
+    // Combat is turn-based and resolved via the Attack buttons; block free-form
+    // actions so players can't act out of order.
+    if (combat?.active) {
+      setTurnError(
+        isMyTurn
+          ? "It's your turn — tap a foe above to attack."
+          : `⏳ Not your turn — wait for ${activeName}.`,
+      );
+      return;
+    }
     clientRef.current?.send({
       type: "player.utterance",
       sessionId,
@@ -169,6 +191,12 @@ export function PlayerRoute() {
         </div>
         <span className={`badge conn-${connection}`}>{connection}</span>
       </header>
+
+      {turnError && (
+        <div className="turn-toast" role="alert">
+          {turnError}
+        </div>
+      )}
 
       {combat?.active && (
         <section
@@ -207,17 +235,6 @@ export function PlayerRoute() {
               .length === 0 && <p className="hint">No foes remain.</p>}
           </div>
           {lastHit && <p className="hit-result">{hitText(lastHit)}</p>}
-        </section>
-      )}
-
-      {combatLog.length > 0 && (
-        <section className="combat-log">
-          <h3>Combat log</h3>
-          <ul>
-            {combatLog.slice(-8).map((line, i) => (
-              <li key={`${i}-${line}`}>{line}</li>
-            ))}
-          </ul>
         </section>
       )}
 

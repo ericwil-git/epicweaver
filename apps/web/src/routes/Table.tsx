@@ -201,24 +201,23 @@ export function TableRoute() {
           <h3>Party</h3>
           <ul className="party-list">
             {characters.length === 0 && <li className="hint">Awaiting heroes…</li>}
-            {characters.map((c) => (
-              <li key={c.id}>
-                <strong>{c.name}</strong> <span className="archetype">{c.archetype}</span>
-                <span className="hp">
-                  {c.currentHp}/{c.maxHp} HP
-                </span>
-              </li>
-            ))}
-          </ul>
-
-          <h3>Connected</h3>
-          <ul className="presence-list">
-            {participants.map((p) => (
-              <li key={p.id}>
-                <span className={presence[p.id] === "disconnected" ? "dot off" : "dot on"} />
-                {p.deviceType}
-              </li>
-            ))}
+            {characters.map((c) => {
+              const part = participants.find((p) => p.playerId === c.playerId);
+              const connected = !part || presence[part.id] !== "disconnected";
+              return (
+                <li key={c.id}>
+                  <span
+                    className={connected ? "dot on" : "dot off"}
+                    title={connected ? "Connected" : "Disconnected"}
+                  />{" "}
+                  <strong>{c.name}</strong>{" "}
+                  <span className="archetype">{c.archetype}</span>
+                  <span className="hp">
+                    {c.currentHp}/{c.maxHp} HP
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </aside>
       </div>
