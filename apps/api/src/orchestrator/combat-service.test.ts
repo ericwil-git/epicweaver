@@ -16,7 +16,7 @@ import {
   transitionPhase,
 } from "./session-service.js";
 import { attack, startCombat } from "./combat-service.js";
-import { getSession } from "../persistence/sessions.js";
+import { getCharacter, getSession } from "../persistence/sessions.js";
 import { closePool } from "../persistence/db.js";
 import type { CombatView } from "@epicweaver/shared-types";
 
@@ -99,5 +99,17 @@ d("Combat — initiative, turns, and attacks", () => {
       .filter((a) => a.kind === "character")
       .every((a) => a.defeated);
     expect(allFoesDown || allHeroesDown).toBe(true);
+
+    // The persistent character sheet is never scarred by combat: HP lives on
+    // the per-session instance, so every hero's sheet stays at full HP even
+    // if their instance was wounded or downed during the fight.
+    const heroIds = view.order
+      .filter((a) => a.kind === "character")
+      .map((a) => a.actorId);
+    for (const heroId of heroIds) {
+      const sheet = await getCharacter(heroId);
+      expect(sheet).not.toBeNull();
+      expect(sheet!.currentHp).toBe(sheet!.maxHp);
+    }
   });
 });

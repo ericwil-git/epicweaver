@@ -42,13 +42,15 @@ import {
 import {
   clearCreatureInstances,
   deactivateCombat,
+  ensureCharacterInstance,
   getCombatState,
+  listCharacterInstances,
   listCreatureInstances,
   listEnemyTemplates,
   spawnCreatureInstance,
   startCombatState,
   updateActiveTurn,
-  updateCharacterHp,
+  updateCharacterInstanceHp,
   updateCreatureHp,
 } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
@@ -83,10 +85,14 @@ interface Combatant {
 }
 
 async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
-  const [characters, creatures] = await Promise.all([
+  const [characters, creatures, charInstances] = await Promise.all([
     listCharactersForSession(sessionId),
     listCreatureInstances(sessionId),
+    listCharacterInstances(sessionId),
   ]);
+  const instByCharacter = new Map(
+    charInstances.map((i) => [i.characterId, i]),
+  );
   const roster = new Map<string, Combatant>();
   for (const c of characters) {
     // Attack, damage, and defense fold in equipped gear (deep item modifiers).
@@ -96,16 +102,20 @@ async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
     ];
     const defense =
       c.defense + resolveStat(equippedDefenseModifiers(c.inventory)).total;
+    // Live HP comes from the per-session instance; the sheet stays pristine.
+    const inst = instByCharacter.get(c.id);
+    const currentHp = inst?.currentHp ?? c.currentHp;
+    const maxHp = inst?.maxHp ?? c.maxHp;
     roster.set(c.id, {
       id: c.id,
       kind: "character",
       name: c.name,
-      currentHp: c.currentHp,
-      maxHp: c.maxHp,
+      currentHp,
+      maxHp,
       defense,
       attackBonus,
       damageExpr: equippedWeaponDamage(c.inventory) ?? heroDamageExpr(c.attributes),
-      defeated: c.currentHp <= 0,
+      defeated: inst?.defeated ?? currentHp <= 0,
     });
   }
   for (const cr of creatures) {
@@ -139,20 +149,27 @@ export async function buildCombatView(
   const combat = await getCombatState(sessionId);
   if (!combat) return null;
 
-  const [characters, creatures] = await Promise.all([
+  const [characters, creatures, charInstances] = await Promise.all([
     listCharactersForSession(sessionId),
     listCreatureInstances(sessionId),
+    listCharacterInstances(sessionId),
   ]);
+  const instByCharacter = new Map(
+    charInstances.map((i) => [i.characterId, i]),
+  );
   const byId = new Map<
     string,
     { name: string; currentHp: number; maxHp: number; defeated: boolean }
   >();
   for (const c of characters) {
+    // Prefer the per-session instance's live HP over the pristine sheet.
+    const inst = instByCharacter.get(c.id);
+    const currentHp = inst?.currentHp ?? c.currentHp;
     byId.set(c.id, {
       name: c.name,
-      currentHp: c.currentHp,
-      maxHp: c.maxHp,
-      defeated: c.currentHp <= 0,
+      currentHp,
+      maxHp: inst?.maxHp ?? c.maxHp,
+      defeated: inst?.defeated ?? currentHp <= 0,
     });
   }
   for (const cr of creatures) {
@@ -274,7 +291,13 @@ async function performAttack(
         res.targetDefeated,
       );
     } else {
-      await updateCharacterHp(client, target.id, res.targetHpAfter);
+      await updateCharacterInstanceHp(
+        client,
+        sessionId,
+        target.id,
+        res.targetHpAfter,
+        res.targetDefeated,
+      );
     }
     await appendEvent(client, sessionId, "attack.resolved", {
       attackerId: attacker.id,
@@ -385,6 +408,17 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
   await withTransaction(async (client) => {
     // Fresh encounter: clear any leftover creatures from a prior fight.
     await clearCreatureInstances(client, sessionId);
+
+    // Ensure every hero has a per-session runtime instance (idempotent, so
+    // injuries from an earlier encounter this session carry forward).
+    for (const c of characters) {
+      await ensureCharacterInstance(client, {
+        sessionId,
+        characterId: c.id,
+        currentHp: c.currentHp,
+        maxHp: c.maxHp,
+      });
+    }
 
     const actors: InitiativeActor[] = characters.map((c) => ({
       actorId: c.id,

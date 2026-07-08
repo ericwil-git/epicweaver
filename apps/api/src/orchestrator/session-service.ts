@@ -32,6 +32,7 @@ import {
   updateSessionPhase,
 } from "../persistence/sessions.js";
 import { assertTransition, PhaseError } from "./phase-machine.js";
+import { ensureCharacterInstance } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
 
@@ -216,6 +217,14 @@ export async function selectCharacter(args: {
       participantId: participant.id,
       characterId: character.id,
       archetype: archetype.key,
+    });
+    // Give the character a per-session runtime instance at full HP. Combat
+    // mutates this instance; the persistent sheet stays pristine.
+    await ensureCharacterInstance(client, {
+      sessionId: args.sessionId,
+      characterId: character.id,
+      currentHp: character.currentHp,
+      maxHp: character.maxHp,
     });
     return character;
   });

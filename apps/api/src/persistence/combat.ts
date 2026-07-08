@@ -229,14 +229,74 @@ export async function updateCreatureHp(
   );
 }
 
-/** Apply damage results to a player character. */
-export async function updateCharacterHp(
+// ---------------------------------------------------------------------------
+// character instances (per-session runtime for player characters)
+// ---------------------------------------------------------------------------
+
+export interface CharacterInstanceRecord {
+  characterId: Uuid;
+  currentHp: number;
+  maxHp: number;
+  defeated: boolean;
+}
+
+/**
+ * Ensure a per-session runtime instance exists for a character. Idempotent:
+ * an existing instance (and its accrued injuries) is preserved, so HP carries
+ * across encounters within a session while a new session starts fresh.
+ */
+export async function ensureCharacterInstance(
   client: PoolClient,
-  id: string,
-  currentHp: number,
+  args: {
+    sessionId: string;
+    characterId: Uuid;
+    currentHp: number;
+    maxHp: number;
+  },
 ): Promise<void> {
   await client.query(
-    `update character set current_hp = $2 where id = $1`,
-    [id, currentHp],
+    `insert into character_instance
+       (session_id, character_id, current_hp, max_hp, defeated)
+     values ($1, $2, $3, $4, $3 <= 0)
+     on conflict (session_id, character_id) do nothing`,
+    [args.sessionId, args.characterId, args.currentHp, args.maxHp],
+  );
+}
+
+/** Live runtime state for every character instance in a session. */
+export async function listCharacterInstances(
+  sessionId: string,
+): Promise<CharacterInstanceRecord[]> {
+  const rows = await query<{
+    character_id: string;
+    current_hp: number;
+    max_hp: number;
+    defeated: boolean;
+  }>(
+    `select character_id, current_hp, max_hp, defeated
+       from character_instance
+      where session_id = $1`,
+    [sessionId],
+  );
+  return rows.map((r) => ({
+    characterId: r.character_id,
+    currentHp: r.current_hp,
+    maxHp: r.max_hp,
+    defeated: r.defeated,
+  }));
+}
+
+/** Apply damage results to a player character's per-session instance. */
+export async function updateCharacterInstanceHp(
+  client: PoolClient,
+  sessionId: string,
+  characterId: string,
+  currentHp: number,
+  defeated: boolean,
+): Promise<void> {
+  await client.query(
+    `update character_instance set current_hp = $3, defeated = $4
+      where session_id = $1 and character_id = $2`,
+    [sessionId, characterId, currentHp, defeated],
   );
 }
