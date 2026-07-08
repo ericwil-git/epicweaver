@@ -162,6 +162,18 @@ export const api = {
     return r.combat;
   },
 
+  async attack(
+    sessionId: string,
+    attackerId: string,
+    targetId: string,
+  ): Promise<CombatView> {
+    const r = await request<CombatActionResponse>(
+      `/api/sessions/${sessionId}/combat/attack`,
+      { method: "POST", body: JSON.stringify({ attackerId, targetId }) },
+    );
+    return r.combat;
+  },
+
   async endCombat(sessionId: string): Promise<CombatView> {
     const r = await request<CombatActionResponse>(
       `/api/sessions/${sessionId}/combat/end`,

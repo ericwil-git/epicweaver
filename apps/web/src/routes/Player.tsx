@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useClientState } from "../lib/state-store.js";
 import { useRealtime } from "../lib/useRealtime.js";
+import { api } from "../lib/api-client.js";
 import { startPtt, transcribe, playWhisperCue, startBrowserStt, sttBackendLikelyUnavailable, type PttRecorder, type BrowserSttSession } from "../lib/audio.js";
 import { DicePanel } from "../components/DicePanel.js";
 import { DMControls } from "../components/DMControls.js";
@@ -39,8 +40,21 @@ export function PlayerRoute() {
   const [uiMode, setUiMode] = useState<"simple" | "tactical">("simple");
   const [recording, setRecording] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const [attackBusy, setAttackBusy] = useState(false);
   const recorderRef = useRef<PttRecorder | null>(null);
   const sttRef = useRef<BrowserSttSession | null>(null);
+
+  async function doAttack(targetId: string) {
+    if (!sessionId || !mine) return;
+    setAttackBusy(true);
+    try {
+      await api.attack(sessionId, mine.id, targetId);
+    } catch {
+      /* ignore */
+    } finally {
+      setAttackBusy(false);
+    }
+  }
 
   // Play an audible cue when a new private whisper arrives.
   const prevWhisperCount = useRef(privateMessages.length);
@@ -156,6 +170,31 @@ export function PlayerRoute() {
                 combat.order.find((a) => a.actorId === combat.activeActorId)
                   ?.name ?? "…"
               }`}
+        </section>
+      )}
+
+      {isMyTurn && mine && (
+        <section className="attack-panel">
+          <h3>Attack a foe</h3>
+          <div className="foe-list">
+            {combat!.order
+              .filter((a) => a.kind === "creature" && !a.defeated)
+              .map((foe) => (
+                <button
+                  key={foe.actorId}
+                  type="button"
+                  disabled={attackBusy}
+                  onClick={() => void doAttack(foe.actorId)}
+                >
+                  ⚔️ {foe.name}{" "}
+                  <span className="foe-hp">
+                    {foe.currentHp}/{foe.maxHp}
+                  </span>
+                </button>
+              ))}
+            {combat!.order.filter((a) => a.kind === "creature" && !a.defeated)
+              .length === 0 && <p className="hint">No foes remain.</p>}
+          </div>
         </section>
       )}
 

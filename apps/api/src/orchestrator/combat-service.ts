@@ -1,13 +1,19 @@
 /**
- * Combat orchestration (§12.4): start an encounter, roll initiative, and walk
- * the turn order. The rules-engine owns the dice and ordering; this service
- * persists combat_state and broadcasts live updates to every device.
+ * Combat orchestration (§12.4, §12.6): start an encounter, roll initiative,
+ * resolve attacks, and walk the turn order. The rules-engine owns all dice,
+ * initiative, and attack math; this service persists state and broadcasts live
+ * updates to every device.
  *
- * Slice 1 tracks round + whose-turn only; per-turn action economy (primary /
- * minor / reaction / movement) and attack resolution arrive in later slices.
+ * Slice 2 adds attack resolution: heroes attack a chosen foe on their turn;
+ * enemy turns auto-resolve against the most-wounded hero; combat ends on
+ * victory (all foes down) or defeat (all heroes down). One action per hero turn
+ * (an attack passes the initiative); full TurnState action-economy enforcement
+ * is still deferred.
  */
 
 import type {
+  AttackResult,
+  Character,
   CombatActorView,
   CombatView,
   SessionPhase,
@@ -18,6 +24,7 @@ import type {
 import {
   CryptoRng,
   advanceTurn as advanceTurnOrder,
+  resolveAttack,
   rollInitiative,
   type InitiativeActor,
 } from "@epicweaver/rules-engine";
@@ -37,6 +44,8 @@ import {
   spawnCreatureInstance,
   startCombatState,
   updateActiveTurn,
+  updateCharacterHp,
+  updateCreatureHp,
 } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
@@ -44,6 +53,75 @@ import { SessionError } from "./session-service.js";
 
 /** Cap how many seeded enemies join a single encounter in Family Mode. */
 const MAX_ENEMIES = 3;
+
+/** Shared RNG for initiative and attack rolls. */
+const rng = new CryptoRng();
+
+interface Combatant {
+  id: Uuid;
+  kind: TokenKind;
+  name: string;
+  currentHp: number;
+  maxHp: number;
+  defense: number;
+  attackBonus: number;
+  damageExpr: string;
+  defeated: boolean;
+}
+
+/** Derive a hero's basic attack from their best offensive attribute. */
+function basicHeroAttack(character: Character): {
+  attackBonus: number;
+  damageExpr: string;
+} {
+  const a = character.attributes;
+  const offense = Math.max(a.might ?? 0, a.agility ?? 0, a.intellect ?? 0);
+  return {
+    attackBonus: 3 + offense,
+    damageExpr: `1d8+${Math.max(1, offense - 1)}`,
+  };
+}
+
+async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
+  const [characters, creatures] = await Promise.all([
+    listCharactersForSession(sessionId),
+    listCreatureInstances(sessionId),
+  ]);
+  const roster = new Map<string, Combatant>();
+  for (const c of characters) {
+    const atk = basicHeroAttack(c);
+    roster.set(c.id, {
+      id: c.id,
+      kind: "character",
+      name: c.name,
+      currentHp: c.currentHp,
+      maxHp: c.maxHp,
+      defense: c.defense,
+      attackBonus: atk.attackBonus,
+      damageExpr: atk.damageExpr,
+      defeated: c.currentHp <= 0,
+    });
+  }
+  for (const cr of creatures) {
+    roster.set(cr.id, {
+      id: cr.id,
+      kind: "creature",
+      name: cr.name,
+      currentHp: cr.currentHp,
+      maxHp: cr.maxHp,
+      defense: cr.defense,
+      attackBonus: cr.attackBonus,
+      damageExpr: cr.damageExpr,
+      defeated: cr.defeated,
+    });
+  }
+  return roster;
+}
+
+const livingHeroes = (roster: Map<string, Combatant>) =>
+  [...roster.values()].filter((c) => c.kind === "character" && !c.defeated);
+const livingCreatures = (roster: Map<string, Combatant>) =>
+  [...roster.values()].filter((c) => c.kind === "creature" && !c.defeated);
 
 /**
  * Build the client-facing combat view by resolving each turn-order entry to a
@@ -147,6 +225,132 @@ function broadcastPhase(
   );
 }
 
+/** Broadcast a combat line as a finished narration beat (spoken at the table). */
+function broadcastLine(sessionId: string, line: string): void {
+  getActiveHub()?.broadcastToSession(
+    sessionId,
+    makeEphemeralEvent("narration.chunk", sessionId, {
+      messageId: `combat_${Date.now()}`,
+      delta: line,
+      done: true,
+    }),
+  );
+}
+
+function attackLine(
+  attacker: Combatant,
+  target: Combatant,
+  res: AttackResult,
+): string {
+  if (!res.hit) return `${attacker.name} attacks ${target.name} — a miss.`;
+  const crit = res.critical ? " (critical!)" : "";
+  const fell = res.targetDefeated ? ` ${target.name} falls!` : "";
+  return `${attacker.name} hits ${target.name} for ${res.damageRolled}${crit}.${fell}`;
+}
+
+/** Resolve one attack, persist the damage, mutate the roster, and narrate. */
+async function performAttack(
+  sessionId: string,
+  attacker: Combatant,
+  target: Combatant,
+): Promise<AttackResult> {
+  const res = resolveAttack(rng, {
+    attackerId: attacker.id,
+    targetId: target.id,
+    attackBonus: attacker.attackBonus,
+    damageExpr: attacker.damageExpr,
+    targetDefense: target.defense,
+    targetHp: target.currentHp,
+  });
+
+  await withTransaction(async (client) => {
+    if (target.kind === "creature") {
+      await updateCreatureHp(
+        client,
+        target.id,
+        res.targetHpAfter,
+        res.targetDefeated,
+      );
+    } else {
+      await updateCharacterHp(client, target.id, res.targetHpAfter);
+    }
+    await appendEvent(client, sessionId, "attack.resolved", {
+      attackerId: attacker.id,
+      targetId: target.id,
+      hit: res.hit,
+      critical: res.critical,
+      damage: res.damageRolled,
+      targetHpAfter: res.targetHpAfter,
+      defeated: res.targetDefeated,
+    });
+  });
+
+  target.currentHp = res.targetHpAfter;
+  target.defeated = res.targetDefeated;
+
+  broadcastLine(sessionId, attackLine(attacker, target, res));
+  const view = await buildCombatView(sessionId);
+  if (view) broadcastCombat(sessionId, view);
+  return res;
+}
+
+/**
+ * Step forward from `cursor`, auto-resolving enemy attacks, until a living hero
+ * is active or combat ends. Persists the active hero, broadcasts, and returns
+ * the resulting view.
+ */
+async function resolveTurnsUntilHero(
+  sessionId: string,
+  cursor: Uuid | null,
+  round: number,
+): Promise<CombatView> {
+  const combat = await getCombatState(sessionId);
+  if (!combat) throw new SessionError("No combat state", 500);
+  const order = combat.turnOrder;
+  const roster = await loadRoster(sessionId);
+
+  let current = cursor;
+  let currentRound = round;
+
+  for (let steps = 0; steps <= order.length; steps += 1) {
+    const step = advanceTurnOrder(order, current, currentRound);
+    currentRound = step.round;
+    current = step.activeActorId;
+    const actor = roster.get(current);
+    if (!actor || actor.defeated) continue;
+
+    if (actor.kind === "creature") {
+      const targets = livingHeroes(roster);
+      if (targets.length === 0) {
+        return endCombat(sessionId, "The party has fallen…");
+      }
+      targets.sort((a, b) => a.currentHp - b.currentHp);
+      await performAttack(sessionId, actor, targets[0]!);
+      if (livingHeroes(roster).length === 0) {
+        return endCombat(sessionId, "The party has fallen…");
+      }
+      continue;
+    }
+
+    // Living hero — their turn begins.
+    await withTransaction(async (client) => {
+      await updateActiveTurn(client, sessionId, current!, currentRound);
+      await appendEvent(client, sessionId, "turn.advanced", {
+        activeActorId: current,
+        round: currentRound,
+      });
+    });
+    const view = await buildCombatView(sessionId);
+    if (!view) throw new SessionError("Failed to advance turn", 500);
+    broadcastCombat(sessionId, view);
+    broadcastTurn(sessionId, current, currentRound);
+    return view;
+  }
+
+  // No living hero found — end in defeat as a safety net.
+  return endCombat(sessionId, "The party has fallen…");
+}
+
 /**
  * Start combat: gather the party + seeded enemies, roll initiative, persist the
  * turn order, and move the session into the combat_turn phase.
@@ -164,7 +368,6 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
   }
 
   const previousPhase = session.phase;
-  const rng = new CryptoRng();
 
   await withTransaction(async (client) => {
     // Fresh encounter: clear any leftover creatures from a prior fight.
@@ -208,20 +411,43 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
     });
   });
 
-  const combat = await buildCombatView(sessionId);
-  if (!combat) throw new SessionError("Failed to start combat", 500);
-
   broadcastPhase(sessionId, "combat_turn", previousPhase);
-  broadcastCombat(sessionId, combat);
-  if (combat.activeActorId) {
-    broadcastTurn(sessionId, combat.activeActorId, combat.round);
+  // Position on the first living hero, auto-running any faster foes first.
+  return resolveTurnsUntilHero(sessionId, null, 1);
+}
+
+/** A hero attacks a chosen foe, then the initiative passes to the next hero. */
+export async function attack(
+  sessionId: string,
+  attackerId: string,
+  targetId: string,
+): Promise<CombatView> {
+  const combat = await getCombatState(sessionId);
+  if (!combat || !combat.active) throw new SessionError("No active combat", 409);
+  if (combat.activeActorId !== attackerId) {
+    throw new SessionError("It is not that hero's turn", 409);
   }
-  return combat;
+
+  const roster = await loadRoster(sessionId);
+  const attacker = roster.get(attackerId);
+  if (!attacker || attacker.kind !== "character" || attacker.defeated) {
+    throw new SessionError("Invalid attacker", 409);
+  }
+  const target = roster.get(targetId);
+  if (!target || target.kind !== "creature" || target.defeated) {
+    throw new SessionError("Invalid target", 409);
+  }
+
+  await performAttack(sessionId, attacker, target);
+
+  if (livingCreatures(roster).length === 0) {
+    return endCombat(sessionId, "The foes are defeated — victory!");
+  }
+  return resolveTurnsUntilHero(sessionId, attackerId, combat.round);
 }
 
 /**
- * Advance to the next actor, skipping defeated creatures and incrementing the
- * round when the order wraps.
+ * Pass the active hero's turn (auto-running foes) to the next living hero.
  */
 export async function advanceCombatTurn(
   sessionId: string,
@@ -230,42 +456,14 @@ export async function advanceCombatTurn(
   if (!combat || !combat.active) {
     throw new SessionError("No active combat", 409);
   }
-
-  const creatures = await listCreatureInstances(sessionId);
-  const defeated = new Set(
-    creatures.filter((c) => c.defeated).map((c) => c.id),
-  );
-
-  // Step forward until we land on a living actor (or exhaust the order once).
-  let currentId: Uuid | null = combat.activeActorId;
-  let round = combat.round;
-  let nextId = currentId;
-  for (let i = 0; i < combat.turnOrder.length; i += 1) {
-    const step = advanceTurnOrder(combat.turnOrder, currentId, round);
-    round = step.round;
-    nextId = step.activeActorId;
-    currentId = step.activeActorId;
-    if (!defeated.has(step.activeActorId)) break;
-  }
-  if (!nextId) throw new SessionError("Empty turn order", 500);
-
-  await withTransaction(async (client) => {
-    await updateActiveTurn(client, sessionId, nextId!, round);
-    await appendEvent(client, sessionId, "turn.advanced", {
-      activeActorId: nextId,
-      round,
-    });
-  });
-
-  const view = await buildCombatView(sessionId);
-  if (!view) throw new SessionError("Failed to advance turn", 500);
-  broadcastCombat(sessionId, view);
-  broadcastTurn(sessionId, nextId, round);
-  return view;
+  return resolveTurnsUntilHero(sessionId, combat.activeActorId, combat.round);
 }
 
 /** End combat and return the session to exploration. */
-export async function endCombat(sessionId: string): Promise<CombatView> {
+export async function endCombat(
+  sessionId: string,
+  line?: string,
+): Promise<CombatView> {
   const session = await getSession(sessionId);
   if (!session) throw new SessionError("Session not found", 404);
   const combat = await getCombatState(sessionId);
@@ -280,6 +478,7 @@ export async function endCombat(sessionId: string): Promise<CombatView> {
     });
   });
 
+  if (line) broadcastLine(sessionId, line);
   const view = await buildCombatView(sessionId);
   if (!view) throw new SessionError("Failed to end combat", 500);
   broadcastPhase(sessionId, "exploration_turn", previousPhase);

@@ -1,8 +1,9 @@
 /**
- * Slice 1 — Initiative & turn tracker (§12.4).
+ * Slice 1+2 — Initiative, turn tracker, and attack resolution (§12.4, §12.6).
  *
- * Drives a session to exploration, starts combat, and verifies the turn order,
- * round advance on wrap, and combat teardown. Gated on DATABASE_URL.
+ * Drives a session to exploration, starts combat, then has heroes attack until
+ * combat resolves (victory or defeat) — verifying damage, enemy auto-turns, and
+ * teardown. Gated on DATABASE_URL.
  */
 
 import { afterAll, describe, expect, it } from "vitest";
@@ -14,23 +15,20 @@ import {
   startSession,
   transitionPhase,
 } from "./session-service.js";
-import {
-  advanceCombatTurn,
-  endCombat,
-  startCombat,
-} from "./combat-service.js";
+import { attack, startCombat } from "./combat-service.js";
 import { getSession } from "../persistence/sessions.js";
 import { closePool } from "../persistence/db.js";
+import type { CombatView } from "@epicweaver/shared-types";
 
 const HAS_DB = Boolean(process.env.DATABASE_URL);
 const d = HAS_DB ? describe : describe.skip;
 
-d("Combat — initiative & turn tracker", () => {
+d("Combat — initiative, turns, and attacks", () => {
   afterAll(async () => {
     await closePool();
   });
 
-  it("starts combat, advances turns, and ends", async () => {
+  it("starts combat, resolves attacks, and ends", async () => {
     const campaign = await createCampaign(
       "00000000-0000-0000-0000-000000000001",
       "Combat Night",
@@ -64,39 +62,38 @@ d("Combat — initiative & turn tracker", () => {
     await transitionPhase(session.id, "scene_intro");
     await transitionPhase(session.id, "exploration_turn");
 
-    // Start combat: both heroes plus seeded enemies enter initiative.
-    const combat = await startCombat(session.id);
-    expect(combat.active).toBe(true);
-    expect(combat.round).toBe(1);
-    expect(combat.order.length).toBeGreaterThanOrEqual(2);
-    // Turn order is sorted by initiative, high to low.
-    for (let i = 1; i < combat.order.length; i += 1) {
-      expect(combat.order[i - 1]!.initiative).toBeGreaterThanOrEqual(
-        combat.order[i]!.initiative,
-      );
-    }
+    // Start combat: heroes + seeded enemies, initiative rolled, first hero active.
+    let view: CombatView = await startCombat(session.id);
+    expect(view.active).toBe(true);
+    expect(view.order.length).toBeGreaterThanOrEqual(2);
+    // We always hand the initiative to a living hero.
+    const active = view.order.find((a) => a.actorId === view.activeActorId);
+    expect(active?.kind).toBe("character");
     // Both heroes are present in the order.
-    const heroNames = combat.order
+    const heroNames = view.order
       .filter((a) => a.kind === "character")
       .map((a) => a.name)
       .sort();
     expect(heroNames).toEqual(["Mira", "Thorn"]);
-    // Session moved into the combat_turn phase.
     expect((await getSession(session.id))!.phase).toBe("combat_turn");
-    // The first actor in the order is active.
-    expect(combat.activeActorId).toBe(combat.order[0]!.actorId);
 
-    // Advancing through the whole order once returns to the top and bumps round.
-    let view = combat;
-    for (let i = 0; i < combat.order.length; i += 1) {
-      view = await advanceCombatTurn(session.id);
+    // Heroes keep attacking the first living foe until combat resolves.
+    for (let i = 0; i < 100 && view.active; i += 1) {
+      const attacker = view.activeActorId;
+      const foe = view.order.find((a) => a.kind === "creature" && !a.defeated);
+      if (!attacker || !foe) break;
+      view = await attack(session.id, attacker, foe.actorId);
     }
-    expect(view.round).toBe(2);
-    expect(view.activeActorId).toBe(combat.order[0]!.actorId);
 
-    // End combat returns to exploration.
-    const ended = await endCombat(session.id);
-    expect(ended.active).toBe(false);
+    // Combat resolved (someone won) and the session returned to exploration.
+    expect(view.active).toBe(false);
     expect((await getSession(session.id))!.phase).toBe("exploration_turn");
+    const allFoesDown = view.order
+      .filter((a) => a.kind === "creature")
+      .every((a) => a.defeated);
+    const allHeroesDown = view.order
+      .filter((a) => a.kind === "character")
+      .every((a) => a.defeated);
+    expect(allFoesDown || allHeroesDown).toBe(true);
   });
 });

@@ -145,6 +145,9 @@ export interface CreatureInstanceRecord {
   currentHp: number;
   maxHp: number;
   movement: number;
+  defense: number;
+  attackBonus: number;
+  damageExpr: string;
   defeated: boolean;
 }
 
@@ -170,7 +173,7 @@ export async function spawnCreatureInstance(
   return result.rows[0]!.id;
 }
 
-/** All creature instances for a session, resolved with their template names. */
+/** All creature instances for a session, resolved with their template stats. */
 export async function listCreatureInstances(
   sessionId: string,
 ): Promise<CreatureInstanceRecord[]> {
@@ -180,9 +183,15 @@ export async function listCreatureInstances(
     current_hp: number;
     base_hp: number;
     movement: number;
+    defense: number;
+    attack_bonus: number | null;
+    damage_expr: string | null;
     defeated: boolean;
   }>(
-    `select ci.id, ct.name, ci.current_hp, ct.base_hp, ct.movement, ci.defeated
+    `select ci.id, ct.name, ci.current_hp, ct.base_hp, ct.movement, ct.defense,
+            (ct.attack->>'attackBonus')::int as attack_bonus,
+            ct.attack->>'damage' as damage_expr,
+            ci.defeated
        from creature_instance ci
        join creature_template ct on ct.id = ci.template_id
       where ci.session_id = $1`,
@@ -194,6 +203,34 @@ export async function listCreatureInstances(
     currentHp: r.current_hp,
     maxHp: r.base_hp,
     movement: r.movement,
+    defense: r.defense,
+    attackBonus: r.attack_bonus ?? 0,
+    damageExpr: r.damage_expr ?? "1d6",
     defeated: r.defeated,
   }));
+}
+
+/** Apply damage results to a creature instance. */
+export async function updateCreatureHp(
+  client: PoolClient,
+  id: string,
+  currentHp: number,
+  defeated: boolean,
+): Promise<void> {
+  await client.query(
+    `update creature_instance set current_hp = $2, defeated = $3 where id = $1`,
+    [id, currentHp, defeated],
+  );
+}
+
+/** Apply damage results to a player character. */
+export async function updateCharacterHp(
+  client: PoolClient,
+  id: string,
+  currentHp: number,
+): Promise<void> {
+  await client.query(
+    `update character set current_hp = $2 where id = $1`,
+    [id, currentHp],
+  );
 }
