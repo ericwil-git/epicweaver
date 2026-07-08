@@ -27,6 +27,7 @@ export function PlayerRoute() {
   const phase = useClientState((s) => s.phase);
   const characters = useClientState((s) => s.characters);
   const combat = useClientState((s) => s.combat);
+  const combatLog = useClientState((s) => s.combatLog);
   const privateMessages = useClientState((s) => s.privateMessages);
   const notifications = useClientState((s) => s.notifications);
 
@@ -195,6 +196,17 @@ export function PlayerRoute() {
             {combat!.order.filter((a) => a.kind === "creature" && !a.defeated)
               .length === 0 && <p className="hint">No foes remain.</p>}
           </div>
+        </section>
+      )}
+
+      {combatLog.length > 0 && (
+        <section className="combat-log">
+          <h3>Combat log</h3>
+          <ul>
+            {combatLog.slice(-8).map((line, i) => (
+              <li key={`${i}-${line}`}>{line}</li>
+            ))}
+          </ul>
         </section>
       )}
 

@@ -31,6 +31,7 @@ export interface ClientState {
   participants: ParticipantSession[];
   characters: Character[];
   combat: CombatView | null;
+  combatLog: string[];
   presence: Record<string, "connected" | "disconnected">;
   narration: string;
   notifications: string[];
@@ -49,6 +50,7 @@ const initial: ClientState = {
   participants: [],
   characters: [],
   combat: null,
+  combatLog: [],
   presence: {},
   narration: "",
   notifications: [],
@@ -100,6 +102,23 @@ class Store {
     });
   }
 
+  /**
+   * Overlay live combat HP onto the persistent character list so the player's
+   * sheet and the party roster decrement as damage lands (combat.order carries
+   * each hero's current HP).
+   */
+  private syncCharacters(combat: CombatView | null): Character[] {
+    if (!combat) return this.state.characters;
+    const hp = new Map(
+      combat.order
+        .filter((o) => o.kind === "character")
+        .map((o) => [o.actorId, o.currentHp] as const),
+    );
+    return this.state.characters.map((c) =>
+      hp.has(c.id) ? { ...c, currentHp: hp.get(c.id)! } : c,
+    );
+  }
+
   applyEvent(event: ServerEvent): void {
     switch (event.type) {
       case "session.state":
@@ -113,7 +132,8 @@ class Store {
       case "state.diff": {
         for (const change of event.payload.changes) {
           if (change.entity === "combat") {
-            this.set({ combat: change.fields as unknown as CombatView });
+            const combat = change.fields as unknown as CombatView;
+            this.set({ combat, characters: this.syncCharacters(combat) });
           }
         }
         break;
@@ -151,12 +171,21 @@ class Store {
         break;
       }
       case "notification":
-        this.set({
-          notifications: [
-            ...this.state.notifications.slice(-19),
-            event.payload.body,
-          ],
-        });
+        if (event.payload.kind === "combat") {
+          this.set({
+            combatLog: [
+              ...this.state.combatLog.slice(-19),
+              event.payload.body,
+            ],
+          });
+        } else {
+          this.set({
+            notifications: [
+              ...this.state.notifications.slice(-19),
+              event.payload.body,
+            ],
+          });
+        }
         break;
       case "private.message":
         this.set({

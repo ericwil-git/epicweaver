@@ -225,15 +225,21 @@ function broadcastPhase(
   );
 }
 
-/** Broadcast a combat line as a finished narration beat (spoken at the table). */
+/** Broadcast a combat line: spoken at the table + logged on every screen. */
 function broadcastLine(sessionId: string, line: string): void {
-  getActiveHub()?.broadcastToSession(
+  const hub = getActiveHub();
+  if (!hub) return;
+  hub.broadcastToSession(
     sessionId,
     makeEphemeralEvent("narration.chunk", sessionId, {
       messageId: `combat_${Date.now()}`,
       delta: line,
       done: true,
     }),
+  );
+  hub.broadcastToSession(
+    sessionId,
+    makeEphemeralEvent("notification", sessionId, { kind: "combat", body: line }),
   );
 }
 

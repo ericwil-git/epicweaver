@@ -39,6 +39,7 @@ export function TableRoute() {
   const narration = useClientState((s) => s.narration);
   const recap = useClientState((s) => s.recap);
   const combat = useClientState((s) => s.combat);
+  const combatLog = useClientState((s) => s.combatLog);
   const [recapBusy, setRecapBusy] = useState(false);
   const [beginBusy, setBeginBusy] = useState(false);
   const [combatBusy, setCombatBusy] = useState(false);
@@ -167,6 +168,17 @@ export function TableRoute() {
                   </li>
                 ))}
               </ol>
+            </section>
+          )}
+
+          {combat?.active && combatLog.length > 0 && (
+            <section className="combat-log">
+              <h3>Combat log</h3>
+              <ul>
+                {combatLog.slice(-6).map((line, i) => (
+                  <li key={`${i}-${line}`}>{line}</li>
+                ))}
+              </ul>
             </section>
           )}
 
