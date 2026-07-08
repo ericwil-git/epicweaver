@@ -209,7 +209,7 @@ export async function selectCharacter(args: {
       defense: archetype.defense,
       movement: archetype.movement,
       abilities: archetype.abilities,
-      inventory: [],
+      inventory: archetype.inventory ?? [],
       level: 1,
     });
     await appendEvent(client, args.sessionId, "character.selected", {

@@ -387,6 +387,8 @@ export interface Archetype {
   defense: number;
   movement: number;
   abilities: AbilityDef[];
+  /** Starting equipment; equipped items apply their modifiers in combat. */
+  inventory?: InventoryItem[];
 }
 
 // ---------------------------------------------------------------------------

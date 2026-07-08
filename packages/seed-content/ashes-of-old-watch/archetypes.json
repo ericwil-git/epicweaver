@@ -20,6 +20,25 @@
           "slot": "primary",
           "description": "Ignore partial cover; target becomes Staggered on hit."
         }
+      ],
+      "inventory": [
+        {
+          "id": "warded_blade",
+          "name": "Warded Blade",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A guardian's blade etched with old-watch wards.",
+          "attackModifiers": [{ "source": "Warded Blade", "type": "item", "value": 1 }],
+          "damage": "1d10+2"
+        },
+        {
+          "id": "guardian_plate",
+          "name": "Guardian Plate",
+          "quantity": 1,
+          "equipped": true,
+          "description": "Dented but sturdy watch-plate.",
+          "defenseModifiers": [{ "source": "Guardian Plate", "type": "item", "value": 1 }]
+        }
       ]
     },
     {
@@ -43,6 +62,25 @@
           "description": "2-tile radius; DT 14 Agility save or 2d6 fire, half on save.",
           "uses": 3
         }
+      ],
+      "inventory": [
+        {
+          "id": "ember_focus",
+          "name": "Ember Focus",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A smoldering focus stone that channels cinders.",
+          "attackModifiers": [{ "source": "Ember Focus", "type": "item", "value": 1 }],
+          "damage": "1d8+2"
+        },
+        {
+          "id": "adepts_robes",
+          "name": "Adept's Robes",
+          "quantity": 1,
+          "equipped": true,
+          "description": "Ash-woven robes that turn a glancing blow.",
+          "defenseModifiers": [{ "source": "Adept's Robes", "type": "item", "value": 1 }]
+        }
       ]
     },
     {
@@ -64,6 +102,25 @@
           "name": "Precision Strike",
           "slot": "primary",
           "description": "Add +2d6 if attacking from Hidden or with Edge."
+        }
+      ],
+      "inventory": [
+        {
+          "id": "twin_daggers",
+          "name": "Twin Daggers",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A matched pair, quick in the dark.",
+          "attackModifiers": [{ "source": "Twin Daggers", "type": "item", "value": 1 }],
+          "damage": "1d6+2"
+        },
+        {
+          "id": "shadow_leathers",
+          "name": "Shadow Leathers",
+          "quantity": 1,
+          "equipped": true,
+          "description": "Supple, silent, and hard to spot.",
+          "defenseModifiers": [{ "source": "Shadow Leathers", "type": "item", "value": 1 }]
         }
       ]
     },
@@ -87,6 +144,25 @@
           "name": "Snaring Vines",
           "slot": "primary",
           "description": "Target makes DT 13 Might save or becomes Slowed; creates difficult terrain."
+        }
+      ],
+      "inventory": [
+        {
+          "id": "wardens_stave",
+          "name": "Warden's Stave",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A living stave humming with the wild's song.",
+          "attackModifiers": [{ "source": "Warden's Stave", "type": "item", "value": 1 }],
+          "damage": "1d8+1"
+        },
+        {
+          "id": "bark_vest",
+          "name": "Woven Bark Vest",
+          "quantity": 1,
+          "equipped": true,
+          "description": "Bark and briar woven into armor.",
+          "defenseModifiers": [{ "source": "Woven Bark Vest", "type": "item", "value": 1 }]
         }
       ]
     }
