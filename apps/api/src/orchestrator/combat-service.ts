@@ -26,6 +26,7 @@ import type {
 import {
   CryptoRng,
   advanceTurn as advanceTurnOrder,
+  creatureStatsForTier,
   resolveAttack,
   resolveStat,
   rollInitiative,
@@ -374,10 +375,22 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
     }));
 
     for (const t of templates.slice(0, profile.maxEnemies ?? MAX_ENEMIES)) {
+      // HP baseline: the template's own HP, or a tier baseline when the profile
+      // sets one (buff/nerf a whole campaign by a single number). Then apply
+      // the hpMultiplier dial. max_hp is persisted so the HP bar stays honest.
+      const tierHp =
+        profile.enemyScaling.tier != null
+          ? creatureStatsForTier(profile.enemyScaling.tier).baseHp
+          : t.baseHp;
+      const scaledHp = Math.max(
+        1,
+        Math.round(tierHp * profile.enemyScaling.hpMultiplier),
+      );
       const instanceId = await spawnCreatureInstance(client, {
         sessionId,
         templateId: t.id,
-        currentHp: t.baseHp,
+        currentHp: scaledHp,
+        maxHp: scaledHp,
       });
       actors.push({
         actorId: instanceId,

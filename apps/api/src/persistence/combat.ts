@@ -162,13 +162,18 @@ export async function clearCreatureInstances(
 
 export async function spawnCreatureInstance(
   client: PoolClient,
-  args: { sessionId: string; templateId: Uuid; currentHp: number },
+  args: {
+    sessionId: string;
+    templateId: Uuid;
+    currentHp: number;
+    maxHp: number;
+  },
 ): Promise<Uuid> {
   const result = await client.query<{ id: string }>(
-    `insert into creature_instance (session_id, template_id, current_hp)
-     values ($1, $2, $3)
+    `insert into creature_instance (session_id, template_id, current_hp, max_hp)
+     values ($1, $2, $3, $4)
      returning id`,
-    [args.sessionId, args.templateId, args.currentHp],
+    [args.sessionId, args.templateId, args.currentHp, args.maxHp],
   );
   return result.rows[0]!.id;
 }
@@ -181,6 +186,7 @@ export async function listCreatureInstances(
     id: string;
     name: string;
     current_hp: number;
+    max_hp: number | null;
     base_hp: number;
     movement: number;
     defense: number;
@@ -188,7 +194,7 @@ export async function listCreatureInstances(
     damage_expr: string | null;
     defeated: boolean;
   }>(
-    `select ci.id, ct.name, ci.current_hp, ct.base_hp, ct.movement, ct.defense,
+    `select ci.id, ct.name, ci.current_hp, ci.max_hp, ct.base_hp, ct.movement, ct.defense,
             (ct.attack->>'attackBonus')::int as attack_bonus,
             ct.attack->>'damage' as damage_expr,
             ci.defeated
@@ -201,7 +207,7 @@ export async function listCreatureInstances(
     id: r.id,
     name: r.name,
     currentHp: r.current_hp,
-    maxHp: r.base_hp,
+    maxHp: r.max_hp ?? r.base_hp,
     movement: r.movement,
     defense: r.defense,
     attackBonus: r.attack_bonus ?? 0,
