@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AttackResult } from "@epicweaver/shared-types";
-import { formatAttackLine } from "./combat-format.js";
+import { formatAttackLine, formatOutcomeLine } from "./combat-format.js";
 
 function makeResult(overrides: Partial<AttackResult> = {}): AttackResult {
   return {
@@ -118,3 +118,30 @@ describe("formatAttackLine", () => {
     );
   });
 });
+
+describe("formatOutcomeLine", () => {
+  it("formats victory per mode", () => {
+    expect(formatOutcomeLine("family", "victory")).toBe(
+      "The heroes win the day — victory!",
+    );
+    expect(formatOutcomeLine("standard", "victory")).toBe(
+      "The foes are defeated — victory!",
+    );
+    expect(formatOutcomeLine("expert", "victory")).toBe(
+      "All foes down. Victory — combat ends.",
+    );
+  });
+
+  it("formats defeat per mode — family stays kid-friendly", () => {
+    expect(formatOutcomeLine("family", "defeat")).toBe(
+      "The heroes are knocked out… but the story goes on.",
+    );
+    expect(formatOutcomeLine("standard", "defeat")).toBe(
+      "The party has fallen…",
+    );
+    expect(formatOutcomeLine("expert", "defeat")).toBe(
+      "All heroes down. The party is defeated.",
+    );
+  });
+});
+

@@ -53,7 +53,7 @@ import {
 } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
-import { formatAttackLine } from "./combat-format.js";
+import { formatAttackLine, formatOutcomeLine } from "./combat-format.js";
 import {
   equippedAttackModifiers,
   equippedDefenseModifiers,
@@ -334,12 +334,12 @@ async function resolveTurnsUntilHero(
     if (actor.kind === "creature") {
       const targets = livingHeroes(roster);
       if (targets.length === 0) {
-        return endCombat(sessionId, "The party has fallen…");
+        return endCombat(sessionId, formatOutcomeLine(profile.presentation, "defeat"));
       }
       targets.sort((a, b) => a.currentHp - b.currentHp);
       await performAttack(sessionId, actor, targets[0]!, profile);
       if (livingHeroes(roster).length === 0) {
-        return endCombat(sessionId, "The party has fallen…");
+        return endCombat(sessionId, formatOutcomeLine(profile.presentation, "defeat"));
       }
       continue;
     }
@@ -360,7 +360,7 @@ async function resolveTurnsUntilHero(
   }
 
   // No living hero found — end in defeat as a safety net.
-  return endCombat(sessionId, "The party has fallen…");
+  return endCombat(sessionId, formatOutcomeLine(profile.presentation, "defeat"));
 }
 
 /**
@@ -476,7 +476,10 @@ export async function attack(
 
   const combat =
     livingCreatures(roster).length === 0
-      ? await endCombat(sessionId, "The foes are defeated — victory!")
+      ? await endCombat(
+          sessionId,
+          formatOutcomeLine(profile.presentation, "victory"),
+        )
       : await resolveTurnsUntilHero(sessionId, attackerId, state.round, profile);
   return { combat, outcome };
 }

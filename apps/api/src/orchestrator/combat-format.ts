@@ -73,3 +73,32 @@ export function formatAttackLine(
     }
   }
 }
+
+/**
+ * Format the closing line of an encounter per presentation mode. Family play
+ * keeps it warm and stakes-light ("knocked out", not slain); expert play is
+ * terse and mechanical.
+ */
+export function formatOutcomeLine(
+  mode: PresentationMode,
+  outcome: "victory" | "defeat",
+): string {
+  if (outcome === "victory") {
+    switch (mode) {
+      case "family":
+        return "The heroes win the day — victory!";
+      case "expert":
+        return "All foes down. Victory — combat ends.";
+      default:
+        return "The foes are defeated — victory!";
+    }
+  }
+  switch (mode) {
+    case "family":
+      return "The heroes are knocked out… but the story goes on.";
+    case "expert":
+      return "All heroes down. The party is defeated.";
+    default:
+      return "The party has fallen…";
+  }
+}
