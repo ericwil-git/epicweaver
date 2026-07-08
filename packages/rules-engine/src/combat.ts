@@ -51,6 +51,8 @@ export interface AttackInput {
   cover?: CoverKind;
   /** Extra bias sources (e.g. hidden attacker, prone target). */
   bias?: RollBias;
+  /** Multiplier applied to rolled damage before it lands (enemy scaling). Default 1. */
+  damageMultiplier?: number;
 }
 
 /**
@@ -77,6 +79,10 @@ export function resolveAttack(rng: Rng, input: AttackInput): AttackResult {
       ? rollCriticalDamage(rng, input.damageExpr)
       : rollDamage(rng, input.damageExpr);
     damageRolled = dmg.total;
+    const mult = input.damageMultiplier ?? 1;
+    if (mult !== 1) {
+      damageRolled = Math.max(0, Math.round(damageRolled * mult));
+    }
   }
 
   const targetHpAfter = Math.max(0, input.targetHp - damageRolled);

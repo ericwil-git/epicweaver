@@ -17,6 +17,7 @@ import type {
   Character,
   CombatActorView,
   CombatView,
+  RulesProfile,
   SessionPhase,
   TokenKind,
   TurnOrderEntry,
@@ -50,9 +51,10 @@ import {
 } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
+import { resolveRulesProfile } from "./rules-profile.js";
 import { SessionError } from "./session-service.js";
 
-/** Cap how many seeded enemies join a single encounter in Family Mode. */
+/** Fallback enemy cap when a profile omits one. */
 const MAX_ENEMIES = 3;
 
 /** Shared RNG for initiative and attack rolls. */
@@ -250,14 +252,24 @@ async function performAttack(
   sessionId: string,
   attacker: Combatant,
   target: Combatant,
+  profile: RulesProfile,
 ): Promise<AttackResult> {
+  // Enemy scaling is the difficulty dial: only creatures (foes) are scaled;
+  // hero attacks are never touched by the profile.
+  const isEnemy = attacker.kind === "creature";
+  const attackBonus = isEnemy
+    ? attacker.attackBonus + profile.enemyScaling.toHitModifier
+    : attacker.attackBonus;
+  const damageMultiplier = isEnemy ? profile.enemyScaling.damageMultiplier : 1;
+
   const res = resolveAttack(rng, {
     attackerId: attacker.id,
     targetId: target.id,
-    attackBonus: attacker.attackBonus,
+    attackBonus,
     damageExpr: attacker.damageExpr,
     targetDefense: target.defense,
     targetHp: target.currentHp,
+    damageMultiplier,
   });
 
   await withTransaction(async (client) => {
@@ -300,6 +312,7 @@ async function resolveTurnsUntilHero(
   sessionId: string,
   cursor: Uuid | null,
   round: number,
+  profile: RulesProfile,
 ): Promise<CombatView> {
   const combat = await getCombatState(sessionId);
   if (!combat) throw new SessionError("No combat state", 500);
@@ -322,7 +335,7 @@ async function resolveTurnsUntilHero(
         return endCombat(sessionId, "The party has fallen…");
       }
       targets.sort((a, b) => a.currentHp - b.currentHp);
-      await performAttack(sessionId, actor, targets[0]!);
+      await performAttack(sessionId, actor, targets[0]!, profile);
       if (livingHeroes(roster).length === 0) {
         return endCombat(sessionId, "The party has fallen…");
       }
@@ -356,6 +369,7 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
   const session = await getSession(sessionId);
   if (!session) throw new SessionError("Session not found", 404);
 
+  const profile = resolveRulesProfile(sessionId);
   const [characters, templates] = await Promise.all([
     listCharactersForSession(sessionId),
     listEnemyTemplates(session.adventureId),
@@ -376,7 +390,7 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
       agility: c.attributes.agility ?? 0,
     }));
 
-    for (const t of templates.slice(0, MAX_ENEMIES)) {
+    for (const t of templates.slice(0, profile.maxEnemies ?? MAX_ENEMIES)) {
       const instanceId = await spawnCreatureInstance(client, {
         sessionId,
         templateId: t.id,
@@ -410,7 +424,7 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
 
   broadcastPhase(sessionId, "combat_turn", previousPhase);
   // Position on the first living hero, auto-running any faster foes first.
-  return resolveTurnsUntilHero(sessionId, null, 1);
+  return resolveTurnsUntilHero(sessionId, null, 1, profile);
 }
 
 /** A hero attacks a chosen foe, then the initiative passes to the next hero. */
@@ -435,7 +449,8 @@ export async function attack(
     throw new SessionError("Invalid target", 409);
   }
 
-  const res = await performAttack(sessionId, attacker, target);
+  const profile = resolveRulesProfile(sessionId);
+  const res = await performAttack(sessionId, attacker, target, profile);
   const outcome: AttackOutcome = {
     attackerName: attacker.name,
     targetName: target.name,
@@ -448,7 +463,7 @@ export async function attack(
   const combat =
     livingCreatures(roster).length === 0
       ? await endCombat(sessionId, "The foes are defeated — victory!")
-      : await resolveTurnsUntilHero(sessionId, attackerId, state.round);
+      : await resolveTurnsUntilHero(sessionId, attackerId, state.round, profile);
   return { combat, outcome };
 }
 
@@ -462,7 +477,12 @@ export async function advanceCombatTurn(
   if (!combat || !combat.active) {
     throw new SessionError("No active combat", 409);
   }
-  return resolveTurnsUntilHero(sessionId, combat.activeActorId, combat.round);
+  return resolveTurnsUntilHero(
+    sessionId,
+    combat.activeActorId,
+    combat.round,
+    resolveRulesProfile(sessionId),
+  );
 }
 
 /** End combat and return the session to exploration. */
