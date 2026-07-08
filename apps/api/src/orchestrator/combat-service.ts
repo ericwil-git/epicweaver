@@ -14,11 +14,11 @@
 import type {
   AttackOutcome,
   AttackResult,
-  Character,
   CombatActorView,
   CombatView,
   RulesProfile,
   SessionPhase,
+  StatValue,
   TokenKind,
   TurnOrderEntry,
   Uuid,
@@ -27,6 +27,7 @@ import {
   CryptoRng,
   advanceTurn as advanceTurnOrder,
   resolveAttack,
+  resolveStat,
   rollInitiative,
   type InitiativeActor,
 } from "@epicweaver/rules-engine";
@@ -52,6 +53,7 @@ import {
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
 import { formatAttackLine } from "./combat-format.js";
+import { heroAttackBonus, heroDamageExpr } from "./hero-attack.js";
 import { resolveRulesProfile } from "./rules-profile.js";
 import { SessionError } from "./session-service.js";
 
@@ -68,22 +70,10 @@ interface Combatant {
   currentHp: number;
   maxHp: number;
   defense: number;
-  attackBonus: number;
+  /** Deep model: heroes carry typed modifiers; creatures a plain number. */
+  attackBonus: StatValue;
   damageExpr: string;
   defeated: boolean;
-}
-
-/** Derive a hero's basic attack from their best offensive attribute. */
-function basicHeroAttack(character: Character): {
-  attackBonus: number;
-  damageExpr: string;
-} {
-  const a = character.attributes;
-  const offense = Math.max(a.might ?? 0, a.agility ?? 0, a.intellect ?? 0);
-  return {
-    attackBonus: 3 + offense,
-    damageExpr: `1d8+${Math.max(1, offense - 1)}`,
-  };
 }
 
 async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
@@ -93,7 +83,6 @@ async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
   ]);
   const roster = new Map<string, Combatant>();
   for (const c of characters) {
-    const atk = basicHeroAttack(c);
     roster.set(c.id, {
       id: c.id,
       kind: "character",
@@ -101,8 +90,8 @@ async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
       currentHp: c.currentHp,
       maxHp: c.maxHp,
       defense: c.defense,
-      attackBonus: atk.attackBonus,
-      damageExpr: atk.damageExpr,
+      attackBonus: heroAttackBonus(c.attributes),
+      damageExpr: heroDamageExpr(c.attributes),
       defeated: c.currentHp <= 0,
     });
   }
@@ -247,9 +236,10 @@ async function performAttack(
   // Enemy scaling is the difficulty dial: only creatures (foes) are scaled;
   // hero attacks are never touched by the profile.
   const isEnemy = attacker.kind === "creature";
+  const baseBonus = resolveStat(attacker.attackBonus).total;
   const attackBonus = isEnemy
-    ? attacker.attackBonus + profile.enemyScaling.toHitModifier
-    : attacker.attackBonus;
+    ? baseBonus + profile.enemyScaling.toHitModifier
+    : baseBonus;
   const damageMultiplier = isEnemy ? profile.enemyScaling.damageMultiplier : 1;
 
   const res = resolveAttack(rng, {
