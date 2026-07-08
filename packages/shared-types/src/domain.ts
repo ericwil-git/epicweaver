@@ -368,6 +368,14 @@ export interface InventoryItem {
   name: string;
   quantity: number;
   description?: string;
+  /** Whether the item's bonuses currently apply (armor worn / weapon wielded). */
+  equipped?: boolean;
+  /** Item modifiers added to the wielder's attack bonus while equipped (weapon). */
+  attackModifiers?: Modifier[];
+  /** Item modifiers added to the wielder's defense while equipped (armor/shield). */
+  defenseModifiers?: Modifier[];
+  /** Weapon damage expression override while equipped, e.g. "1d10+2". */
+  damage?: string;
 }
 
 /** Starter archetype definition from seed content (§22.3). */

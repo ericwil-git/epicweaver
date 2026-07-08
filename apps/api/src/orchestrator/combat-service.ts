@@ -54,6 +54,11 @@ import {
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
 import { formatAttackLine } from "./combat-format.js";
+import {
+  equippedAttackModifiers,
+  equippedDefenseModifiers,
+  equippedWeaponDamage,
+} from "./equipment.js";
 import { heroAttackBonus, heroDamageExpr } from "./hero-attack.js";
 import { resolveRulesProfile } from "./rules-profile.js";
 import { SessionError } from "./session-service.js";
@@ -84,15 +89,22 @@ async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
   ]);
   const roster = new Map<string, Combatant>();
   for (const c of characters) {
+    // Attack, damage, and defense fold in equipped gear (deep item modifiers).
+    const attackBonus: StatValue = [
+      ...heroAttackBonus(c.attributes),
+      ...equippedAttackModifiers(c.inventory),
+    ];
+    const defense =
+      c.defense + resolveStat(equippedDefenseModifiers(c.inventory)).total;
     roster.set(c.id, {
       id: c.id,
       kind: "character",
       name: c.name,
       currentHp: c.currentHp,
       maxHp: c.maxHp,
-      defense: c.defense,
-      attackBonus: heroAttackBonus(c.attributes),
-      damageExpr: heroDamageExpr(c.attributes),
+      defense,
+      attackBonus,
+      damageExpr: equippedWeaponDamage(c.inventory) ?? heroDamageExpr(c.attributes),
       defeated: c.currentHp <= 0,
     });
   }
