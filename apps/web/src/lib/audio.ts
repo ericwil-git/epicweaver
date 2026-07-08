@@ -227,7 +227,7 @@ export async function speakNarration(sessionId: string, text: string): Promise<v
   } catch {
     /* fall through to browser TTS */
   }
-  speakWithBrowser(text);
+  await speakWithBrowser(text);
 }
 
 function playBase64Audio(base64: string, contentType: string): Promise<void> {
@@ -239,13 +239,34 @@ function playBase64Audio(base64: string, contentType: string): Promise<void> {
   });
 }
 
-function speakWithBrowser(text: string): void {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.rate = 0.98;
-  utter.pitch = 1;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utter);
+/**
+ * Speak a line via the browser's speech engine, resolving when it finishes.
+ * Awaiting this is what lets a queue speak lines strictly in order — Safari in
+ * particular drops rapid-fire utterances, so we never enqueue the next line
+ * until the current one ends (and never call cancel(), which would kill it).
+ */
+function speakWithBrowser(text: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      resolve();
+      return;
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = 0.98;
+    utter.pitch = 1;
+    utter.onend = finish;
+    utter.onerror = finish;
+    window.speechSynthesis.speak(utter);
+    // Safety net: some engines never fire onend; resolve after an estimate so
+    // the queue can't stall forever.
+    setTimeout(finish, Math.min(15000, 1600 + text.length * 90));
+  });
 }
 
 /**
