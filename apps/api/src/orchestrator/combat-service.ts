@@ -51,6 +51,7 @@ import {
 } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
+import { formatAttackLine } from "./combat-format.js";
 import { resolveRulesProfile } from "./rules-profile.js";
 import { SessionError } from "./session-service.js";
 
@@ -236,17 +237,6 @@ function broadcastLine(sessionId: string, line: string): void {
   );
 }
 
-function attackLine(
-  attacker: Combatant,
-  target: Combatant,
-  res: AttackResult,
-): string {
-  if (!res.hit) return `${attacker.name} attacks ${target.name} — a miss.`;
-  const crit = res.critical ? " (critical!)" : "";
-  const fell = res.targetDefeated ? ` ${target.name} falls!` : "";
-  return `${attacker.name} hits ${target.name} for ${res.damageRolled}${crit}.${fell}`;
-}
-
 /** Resolve one attack, persist the damage, mutate the roster, and narrate. */
 async function performAttack(
   sessionId: string,
@@ -297,7 +287,10 @@ async function performAttack(
   target.currentHp = res.targetHpAfter;
   target.defeated = res.targetDefeated;
 
-  broadcastLine(sessionId, attackLine(attacker, target, res));
+  broadcastLine(
+    sessionId,
+    formatAttackLine(profile.presentation, attacker.name, target.name, res),
+  );
   const view = await buildCombatView(sessionId);
   if (view) broadcastCombat(sessionId, view);
   return res;
