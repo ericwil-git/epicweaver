@@ -38,6 +38,50 @@ describe("formatAttackLine", () => {
     expect(line).toBe("Thor hits Ash Scout: 18 vs def 13 → 8 damage.");
   });
 
+  it("expert mode shows the full attack-bonus breakdown when parts are supplied", () => {
+    const parts = [
+      { source: "Proficiency", type: "proficiency" as const, value: 3 },
+      { source: "Might", type: "ability" as const, value: 2 },
+      { source: "Warded Blade", type: "item" as const, value: 1 },
+    ];
+    // roll kept 15 + (3+2+1) = 21 total; use a result with attackTotal 21.
+    const line = formatAttackLine(
+      "expert",
+      "Thor",
+      "Ash Scout",
+      makeResult({ attackTotal: 21 }),
+      parts,
+    );
+    expect(line).toBe(
+      "Thor hits Ash Scout: d20 15 +3 Proficiency +2 Might +1 Warded Blade = 21 vs def 13 → 8 damage.",
+    );
+  });
+
+  it("expert mode omits the breakdown for a single flat bonus (creatures)", () => {
+    const parts = [{ source: "base", type: "untyped" as const, value: 7 }];
+    const line = formatAttackLine(
+      "expert",
+      "Ash Scout",
+      "Thor",
+      makeResult(),
+      parts,
+    );
+    expect(line).toBe("Ash Scout hits Thor: 18 vs def 13 → 8 damage.");
+  });
+
+  it("family/standard modes ignore the attacker parts", () => {
+    const parts = [
+      { source: "Proficiency", type: "proficiency" as const, value: 3 },
+      { source: "Might", type: "ability" as const, value: 2 },
+    ];
+    expect(formatAttackLine("family", "Thor", "Ash Scout", makeResult(), parts)).toBe(
+      "Thor strikes Ash Scout for 8!",
+    );
+    expect(
+      formatAttackLine("standard", "Thor", "Ash Scout", makeResult(), parts),
+    ).toBe("Thor hits Ash Scout for 8.");
+  });
+
   it("marks criticals per mode", () => {
     const crit = makeResult({ critical: true });
     expect(formatAttackLine("family", "Thor", "Ash Scout", crit)).toContain(

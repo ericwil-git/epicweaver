@@ -249,10 +249,10 @@ async function performAttack(
   // Enemy scaling is the difficulty dial: only creatures (foes) are scaled;
   // hero attacks are never touched by the profile.
   const isEnemy = attacker.kind === "creature";
-  const baseBonus = resolveStat(attacker.attackBonus).total;
+  const resolvedBonus = resolveStat(attacker.attackBonus);
   const attackBonus = isEnemy
-    ? baseBonus + profile.enemyScaling.toHitModifier
-    : baseBonus;
+    ? resolvedBonus.total + profile.enemyScaling.toHitModifier
+    : resolvedBonus.total;
   const damageMultiplier = isEnemy ? profile.enemyScaling.damageMultiplier : 1;
 
   const res = resolveAttack(rng, {
@@ -292,7 +292,13 @@ async function performAttack(
 
   broadcastLine(
     sessionId,
-    formatAttackLine(profile.presentation, attacker.name, target.name, res),
+    formatAttackLine(
+      profile.presentation,
+      attacker.name,
+      target.name,
+      res,
+      resolvedBonus.parts,
+    ),
   );
   const view = await buildCombatView(sessionId);
   if (view) broadcastCombat(sessionId, view);

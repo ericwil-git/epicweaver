@@ -7,21 +7,50 @@
  * are identical across modes — only the wording changes.
  */
 
-import type { AttackResult, PresentationMode } from "@epicweaver/shared-types";
+import type {
+  AttackResult,
+  Modifier,
+  PresentationMode,
+} from "@epicweaver/shared-types";
 
-/** Format a resolved attack for the combat log / narration per presentation mode. */
+/** Render an attack-bonus breakdown, e.g. "+3 Proficiency +2 Might +1 Warded Blade". */
+function formatBonus(parts: Modifier[]): string {
+  return parts
+    .map((m) => `${m.value >= 0 ? "+" : ""}${m.value} ${m.source}`)
+    .join(" ");
+}
+
+/**
+ * Expert-mode "to-hit" phrase. When the attacker's bonus is composed of more
+ * than one typed source (heroes: proficiency + ability + gear), show the full
+ * breakdown: "d20 15 +3 Proficiency +2 Might +1 Warded Blade = 18". Otherwise
+ * (creatures: a single flat bonus) just show the total.
+ */
+function expertToHit(res: AttackResult, attackerParts?: Modifier[]): string {
+  if (attackerParts && attackerParts.length > 1) {
+    return `d20 ${res.attackRoll.kept} ${formatBonus(attackerParts)} = ${res.attackTotal}`;
+  }
+  return `${res.attackTotal}`;
+}
+
+/**
+ * Format a resolved attack for the combat log / narration per presentation mode.
+ * `attackerParts` (the attacker's typed attack-bonus modifiers) is only used by
+ * expert mode to surface the full breakdown; other modes ignore it.
+ */
 export function formatAttackLine(
   mode: PresentationMode,
   attackerName: string,
   targetName: string,
   res: AttackResult,
+  attackerParts?: Modifier[],
 ): string {
   if (!res.hit) {
     switch (mode) {
       case "family":
         return `${attackerName} swings at ${targetName} — but misses!`;
       case "expert":
-        return `${attackerName} attacks ${targetName}: ${res.attackTotal} vs def ${res.targetDefense} — miss.`;
+        return `${attackerName} attacks ${targetName}: ${expertToHit(res, attackerParts)} vs def ${res.targetDefense} — miss.`;
       default:
         return `${attackerName} attacks ${targetName} — a miss.`;
     }
@@ -36,7 +65,7 @@ export function formatAttackLine(
     }
     case "expert": {
       const crit = res.critical ? " (crit!)" : "";
-      return `${attackerName} hits ${targetName}: ${res.attackTotal} vs def ${res.targetDefense}${crit} → ${res.damageRolled} damage.${fell}`;
+      return `${attackerName} hits ${targetName}: ${expertToHit(res, attackerParts)} vs def ${res.targetDefense}${crit} → ${res.damageRolled} damage.${fell}`;
     }
     default: {
       const crit = res.critical ? " (critical!)" : "";
