@@ -109,8 +109,20 @@ export interface CombatView {
   order: CombatActorView[];
 }
 
+/** The immediate outcome of a single attack, returned to the attacker. */
+export interface AttackOutcome {
+  attackerName: string;
+  targetName: string;
+  hit: boolean;
+  critical: boolean;
+  damage: number;
+  targetDefeated: boolean;
+}
+
 export interface CombatActionResponse {
   combat: CombatView;
+  /** Present on attack: the resolved result for instant attacker feedback. */
+  result?: AttackOutcome;
 }
 
 // ---- Snapshot ----

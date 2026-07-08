@@ -270,6 +270,14 @@ input {
 }
 .foe-list button:disabled { opacity: 0.5; cursor: default; }
 .foe-list .foe-hp { opacity: 0.75; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.hit-result {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(127, 224, 168, 0.16);
+  color: var(--accent);
+  font-weight: 700;
+}
 .combat-log { width: 100%; text-align: left; margin-top: 0.5rem; }
 .combat-log h3 { color: var(--accent); margin: 0.5rem 0 0.3rem; }
 .combat-log ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.15rem; }

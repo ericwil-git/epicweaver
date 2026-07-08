@@ -114,6 +114,22 @@ export function TableRoute() {
     }
   }, [narration, muted, sessionId]);
 
+  // Combat lines arrive as a rapid stream (one per attack). Speak every new
+  // line in order via a serialized queue so none are dropped — the old single
+  // narration value collapsed multiple hits into just the last spoken line.
+  const spokenCombatRef = useRef(0);
+  const speakQueueRef = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => {
+    const start = spokenCombatRef.current;
+    spokenCombatRef.current = combatLog.length;
+    if (muted || !sessionId || combatLog.length <= start) return;
+    for (const line of combatLog.slice(start)) {
+      speakQueueRef.current = speakQueueRef.current.then(() =>
+        speakNarration(sessionId, line),
+      );
+    }
+  }, [combatLog, muted, sessionId]);
+
   return (
     <main className="screen table">
       <header className="table-header">

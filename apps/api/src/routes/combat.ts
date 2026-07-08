@@ -59,8 +59,12 @@ export async function combatRoutes(app: FastifyInstance): Promise<void> {
         .send({ error: "bad_request", message: "attackerId and targetId are required" });
     }
     try {
-      const combat = await attack(req.params.sessionId, attackerId, targetId);
-      const response: CombatActionResponse = { combat };
+      const { combat, outcome } = await attack(
+        req.params.sessionId,
+        attackerId,
+        targetId,
+      );
+      const response: CombatActionResponse = { combat, result: outcome };
       return reply.send(response);
     } catch (err) {
       return handleError(reply, err);

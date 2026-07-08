@@ -4,6 +4,7 @@
  */
 
 import type {
+  AttackOutcome,
   Campaign,
   Character,
   CombatActionResponse,
@@ -166,12 +167,12 @@ export const api = {
     sessionId: string,
     attackerId: string,
     targetId: string,
-  ): Promise<CombatView> {
+  ): Promise<AttackOutcome | null> {
     const r = await request<CombatActionResponse>(
       `/api/sessions/${sessionId}/combat/attack`,
       { method: "POST", body: JSON.stringify({ attackerId, targetId }) },
     );
-    return r.combat;
+    return r.result ?? null;
   },
 
   async endCombat(sessionId: string): Promise<CombatView> {

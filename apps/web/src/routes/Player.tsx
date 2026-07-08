@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
+import type { AttackOutcome } from "@epicweaver/shared-types";
 import { useClientState } from "../lib/state-store.js";
 import { useRealtime } from "../lib/useRealtime.js";
 import { api } from "../lib/api-client.js";
@@ -42,6 +43,7 @@ export function PlayerRoute() {
   const [recording, setRecording] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [attackBusy, setAttackBusy] = useState(false);
+  const [lastHit, setLastHit] = useState<AttackOutcome | null>(null);
   const recorderRef = useRef<PttRecorder | null>(null);
   const sttRef = useRef<BrowserSttSession | null>(null);
 
@@ -49,12 +51,20 @@ export function PlayerRoute() {
     if (!sessionId || !mine) return;
     setAttackBusy(true);
     try {
-      await api.attack(sessionId, mine.id, targetId);
+      const outcome = await api.attack(sessionId, mine.id, targetId);
+      if (outcome) setLastHit(outcome);
     } catch {
       /* ignore */
     } finally {
       setAttackBusy(false);
     }
+  }
+
+  function hitText(o: AttackOutcome): string {
+    if (!o.hit) return `You missed ${o.targetName}.`;
+    const crit = o.critical ? " (critical!)" : "";
+    const fell = o.targetDefeated ? ` — ${o.targetName} falls!` : "";
+    return `💥 You hit ${o.targetName} for ${o.damage}${crit}!${fell}`;
   }
 
   // Play an audible cue when a new private whisper arrives.
@@ -196,6 +206,7 @@ export function PlayerRoute() {
             {combat!.order.filter((a) => a.kind === "creature" && !a.defeated)
               .length === 0 && <p className="hint">No foes remain.</p>}
           </div>
+          {lastHit && <p className="hit-result">{hitText(lastHit)}</p>}
         </section>
       )}
 

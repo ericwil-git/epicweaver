@@ -12,6 +12,7 @@
  */
 
 import type {
+  AttackOutcome,
   AttackResult,
   Character,
   CombatActorView,
@@ -225,19 +226,9 @@ function broadcastPhase(
   );
 }
 
-/** Broadcast a combat line: spoken at the table + logged on every screen. */
+/** Broadcast a combat line: logged on every screen (and spoken at the table). */
 function broadcastLine(sessionId: string, line: string): void {
-  const hub = getActiveHub();
-  if (!hub) return;
-  hub.broadcastToSession(
-    sessionId,
-    makeEphemeralEvent("narration.chunk", sessionId, {
-      messageId: `combat_${Date.now()}`,
-      delta: line,
-      done: true,
-    }),
-  );
-  hub.broadcastToSession(
+  getActiveHub()?.broadcastToSession(
     sessionId,
     makeEphemeralEvent("notification", sessionId, { kind: "combat", body: line }),
   );
@@ -427,10 +418,10 @@ export async function attack(
   sessionId: string,
   attackerId: string,
   targetId: string,
-): Promise<CombatView> {
-  const combat = await getCombatState(sessionId);
-  if (!combat || !combat.active) throw new SessionError("No active combat", 409);
-  if (combat.activeActorId !== attackerId) {
+): Promise<{ combat: CombatView; outcome: AttackOutcome }> {
+  const state = await getCombatState(sessionId);
+  if (!state || !state.active) throw new SessionError("No active combat", 409);
+  if (state.activeActorId !== attackerId) {
     throw new SessionError("It is not that hero's turn", 409);
   }
 
@@ -444,12 +435,21 @@ export async function attack(
     throw new SessionError("Invalid target", 409);
   }
 
-  await performAttack(sessionId, attacker, target);
+  const res = await performAttack(sessionId, attacker, target);
+  const outcome: AttackOutcome = {
+    attackerName: attacker.name,
+    targetName: target.name,
+    hit: res.hit,
+    critical: res.critical,
+    damage: res.damageRolled,
+    targetDefeated: res.targetDefeated,
+  };
 
-  if (livingCreatures(roster).length === 0) {
-    return endCombat(sessionId, "The foes are defeated — victory!");
-  }
-  return resolveTurnsUntilHero(sessionId, attackerId, combat.round);
+  const combat =
+    livingCreatures(roster).length === 0
+      ? await endCombat(sessionId, "The foes are defeated — victory!")
+      : await resolveTurnsUntilHero(sessionId, attackerId, state.round);
+  return { combat, outcome };
 }
 
 /**

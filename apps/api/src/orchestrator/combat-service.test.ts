@@ -82,7 +82,11 @@ d("Combat — initiative, turns, and attacks", () => {
       const attacker = view.activeActorId;
       const foe = view.order.find((a) => a.kind === "creature" && !a.defeated);
       if (!attacker || !foe) break;
-      view = await attack(session.id, attacker, foe.actorId);
+      const res = await attack(session.id, attacker, foe.actorId);
+      // Every attack reports a concrete outcome for the attacker.
+      expect(typeof res.outcome.damage).toBe("number");
+      expect(res.outcome.targetName.length).toBeGreaterThan(0);
+      view = res.combat;
     }
 
     // Combat resolved (someone won) and the session returned to exploration.
