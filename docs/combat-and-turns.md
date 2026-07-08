@@ -205,23 +205,86 @@ touching stat blocks or code, and lets a parent pick a difficulty for the table.
 
 ---
 
+## 8.5 Architecture: one deep engine, two dials (family ↔ grognard)
+
+EpicWeaver must serve **both** gentle family play **and** crunchy tabletop play
+(XP, `+2 Dex`, `+1 ancestry`, `+3 magic dagger`). These are **not** two rule sets — they
+are one deep engine with two independent dials on top. Guiding principle:
+**build deep, reveal shallow.**
+
+### The engine is always crunchy (deep model)
+Every numeric stat is modeled as a list of **typed, sourced modifiers**, never a bare
+number:
+
+```
+attackBonus = [
+  { source: "base",        type: "proficiency", value: 3 },
+  { source: "Dexterity",   type: "ability",     value: 2 },
+  { source: "Elf",         type: "ancestry",    value: 1 },
+  { source: "Magic Dagger",type: "item",        value: 3 },
+]  →  total +9
+```
+
+A plain number is just a one-item `untyped` modifier, so **all existing numeric JSON
+keeps working unchanged** — the same backward-compat trick as tier scaling (§8, §9).
+Types: `Modifier` / `ModifierType` / `StatValue` in
+[packages/shared-types/src/domain.ts](packages/shared-types/src/domain.ts); resolution
+(`resolveStat`, `toModifiers`) in
+[packages/rules-engine/src/modifiers.ts](packages/rules-engine/src/modifiers.ts).
+
+### Two orthogonal dials on top (the `RulesProfile`)
+| Dial | Field | Family | Standard / Expert |
+| --- | --- | --- | --- |
+| **1 — Presentation** (how much you SEE) | `presentation` | "You hit! 9 damage." | "1d20+9 (3 prof +2 Dex +1 Elf +3 dagger) vs 15" |
+| **2a — Progression** (leveling trigger) | `progression` | milestone (auto at story beats) | XP thresholds |
+| **2b — Character build** (how much you DECIDE) | `characterBuild` | guided (auto-assigned) | manual (pick ASI / feats) |
+| Enemy tuning | `enemyScaling` | gentler (`×0.75` dmg, `−1` hit) | as authored |
+
+Presentation is **pure UI** — the server computes the identical result; only the detail
+surfaced differs. Nothing is removed in family mode; the full `+2 Dex / +1 race /
++3 dagger` breakdown always exists, family mode just displays the `+9` total.
+
+### XP is always tracked
+`Character.experience` accrues continuously regardless of mode. `progression: "milestone"`
+reads the same XP but levels at narrative beats (and may hide the number);
+`progression: "xp"` shows the bar and gates on the threshold. One field, two triggers —
+you never lose XP.
+
+### The AI DM is the obfuscator
+Uniquely, the engine can know a foe is *Bloodied at 4 HP, Frightened (−2), flanked (+2)*
+while, in family presentation, the **AI narrates it as prose** ("the brute is bleeding and
+afraid — an easy target now"). Expert presentation can surface the same numbers. Same
+simulation, two audiences.
+
+Scaffolding for all of the above lives in `RulesProfile` (+ `FAMILY_RULES_PROFILE` /
+`STANDARD_RULES_PROFILE` presets) in
+[packages/shared-types/src/domain.ts](packages/shared-types/src/domain.ts). It is defined
+but **not yet wired** into `combat-service.ts` — see §9.
+
+---
+
 ## 9. How combat evolves (roadmap hooks)
 
 The rules‑engine already contains tested building blocks that combat does **not** yet
-use; wiring them in is the growth path:
+use; wiring them in is the growth path. The **modifier foundation** (§8.5 —
+`Modifier`/`StatValue`/`resolveStat`) is the spine everything below hangs off:
 
+- **Rules profile & presentation** — `RulesProfile` (§8.5) is defined but not yet read by
+  `combat-service.ts`. Wiring it means: apply `enemyScaling` at spawn/attack, honor
+  `maxEnemies`, and make the combat-line/UI verbosity read `presentation`.
+- **Character abilities** — archetypes list abilities (e.g. Ember Bolt "+6, 1d8+4 fire",
+  Shield Break). These should become selectable attacks/actions that feed `resolveAttack`
+  (replacing the generic `basicHeroAttack`), each contributing typed `Modifier`s.
+- **Items & armor** — `inventory[]` exists but is inert. Armor contributes an `item`
+  modifier to `defense`; weapons supply `item` modifiers to attack/damage; consumables
+  become minor actions. This is where the hero attack stops being a formula and becomes a
+  resolved `StatValue`.
 - **Action economy** — `turn-state.ts` has `freshTurnState` + primary/minor/reaction/
   movement spending. Today a hero gets exactly one attack per turn (implicit). Next: real
   per‑turn budgets so a turn can be move + attack + minor.
-- **Character abilities** — archetypes list abilities (e.g. Ember Bolt "+6, 1d8+4 fire",
-  Shield Break). These should become selectable attacks/actions that feed `resolveAttack`
-  (replacing the generic `basicHeroAttack`), with `uses` tracking.
-- **Items & armor** — `inventory[]` exists but is inert. Armor should contribute to
-  `defense`; weapons should define `attackBonus`/`damage`; consumables become minor
-  actions. This is where "modifiers" live and where the hero attack stops being a formula.
 - **Conditions** — `conditions.ts` models staggered/slowed/bleeding/prone/hidden/etc. with
-  durations and tick damage. Attacks/abilities should apply them; the turn walker should
-  tick them each round.
+  durations and tick damage. Attacks/abilities apply them as `status` modifiers; the turn
+  walker should tick them each round.
 - **Downing vs. death** — `downing.ts` models death saves. Today a hero at 0 HP is simply
   skipped; a proper down/stabilize/revive loop makes defeats less abrupt and family‑friendly.
 - **Tokens & movement** — `movement.ts` + the `token`/`map_instance` tables + the `MapGrid`

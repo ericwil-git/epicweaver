@@ -117,6 +117,114 @@ export interface SafetyProfile {
 }
 
 // ---------------------------------------------------------------------------
+// Rules configuration — one deep engine, two presentation/automation dials
+// ---------------------------------------------------------------------------
+//
+// Design principle: the engine ALWAYS computes full, granular math. Simplicity
+// for family play is a *presentation + automation* layer on top, never a second
+// rules set. "Build deep, reveal shallow."
+
+/**
+ * The origin category of a single numeric contribution. Typing bonuses lets the
+ * UI show a full breakdown (expert) or a single total (family) from one source
+ * of truth, and lets crunchy systems reason about stacking (e.g. same-type
+ * bonuses may not stack) later without changing the data model.
+ */
+export type ModifierType =
+  | "base" // intrinsic value / class baseline
+  | "ability" // from an attribute, e.g. +2 Dexterity
+  | "ancestry" // race / lineage, e.g. +1 Elf
+  | "proficiency" // training / level
+  | "item" // equipment, e.g. +3 magic dagger
+  | "status" // temporary buff/debuff or condition
+  | "circumstance" // situational, e.g. cover / flanking
+  | "untyped"; // miscellaneous / unclassified
+
+/** A single typed, sourced contribution to a numeric stat. */
+export interface Modifier {
+  /** Human-readable origin, e.g. "Dexterity", "Magic Dagger", "Frightened". */
+  source: string;
+  type: ModifierType;
+  value: number;
+}
+
+/**
+ * A stat that is deep under the hood but simple on the surface: either a plain
+ * number (simple content) or an explicit list of typed modifiers (rich content).
+ * A plain number is treated as a single `untyped` modifier, so all existing
+ * numeric JSON (creatures.json, archetypes.json) keeps working unchanged.
+ * Resolution (summing to a total, keeping the parts for display) lives in
+ * @epicweaver/rules-engine `resolveStat`.
+ */
+export type StatValue = number | Modifier[];
+
+/** Dial 1 — how much mechanical detail the UI reveals. Pure presentation, no rules impact. */
+export type PresentationMode = "family" | "standard" | "expert";
+
+/**
+ * Dial 2a — how leveling is triggered. XP always accrues under the hood; this
+ * only chooses whether you level at story beats (milestone) or at XP thresholds.
+ */
+export type ProgressionMode = "milestone" | "xp";
+
+/** Dial 2b — how much character building the player does vs. the system. */
+export type CharacterBuildMode = "guided" | "manual";
+
+/** Per-adventure/session enemy tuning applied at spawn / attack resolution. */
+export interface EnemyScaling {
+  /** Multiplier on spawned creature HP. Default 1. */
+  hpMultiplier: number;
+  /** Multiplier on creature damage rolls. Default 1. */
+  damageMultiplier: number;
+  /** Flat modifier on creature attack rolls. Default 0. */
+  toHitModifier: number;
+  /**
+   * Optional target threat tier. When a stat block omits explicit values, stats
+   * may be derived from a tier table (buff/nerf a whole campaign by one number).
+   */
+  tier?: number;
+}
+
+/**
+ * The single knob that tunes difficulty and complexity exposure without code
+ * changes. Family mode = terse presentation + high automation + gentler enemies.
+ * Grognard mode = full presentation + manual control. Same engine, same rolls.
+ */
+export interface RulesProfile {
+  id: string;
+  name: string;
+  /** Dial 1 — how much you SEE. */
+  presentation: PresentationMode;
+  /** Dial 2a — how leveling triggers. */
+  progression: ProgressionMode;
+  /** Dial 2b — how much you DECIDE. */
+  characterBuild: CharacterBuildMode;
+  enemyScaling: EnemyScaling;
+  /** Hard cap on simultaneous enemies (replaces the hardcoded MAX_ENEMIES = 3). */
+  maxEnemies?: number;
+}
+
+export const FAMILY_RULES_PROFILE: RulesProfile = {
+  id: "family_story",
+  name: "Family Story",
+  presentation: "family",
+  progression: "milestone",
+  characterBuild: "guided",
+  enemyScaling: { hpMultiplier: 1, damageMultiplier: 0.75, toHitModifier: -1 },
+  maxEnemies: 3,
+};
+
+export const STANDARD_RULES_PROFILE: RulesProfile = {
+  id: "standard",
+  name: "Standard",
+  presentation: "standard",
+  progression: "xp",
+  characterBuild: "manual",
+  enemyScaling: { hpMultiplier: 1, damageMultiplier: 1, toHitModifier: 0 },
+  maxEnemies: 3,
+};
+
+// ---------------------------------------------------------------------------
 // Authoring entities (§15.2)
 // ---------------------------------------------------------------------------
 
@@ -251,6 +359,8 @@ export interface Character {
   abilities: AbilityDef[];
   inventory: InventoryItem[];
   level: number;
+  /** Always-accruing experience. The RulesProfile decides how/whether it is surfaced. */
+  experience?: number;
 }
 
 export interface InventoryItem {
