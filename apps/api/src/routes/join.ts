@@ -6,12 +6,16 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type {
   JoinRequest,
   JoinResponse,
+  AvailableCharactersResponse,
+  RecruitCharacterRequest,
   SelectCharacterRequest,
   SelectCharacterResponse,
   UpdateCharacterNameRequest,
 } from "@epicweaver/shared-types";
 import {
   joinSession,
+  listRecruitableCharacters,
+  recruitCharacter,
   selectCharacter,
   SessionError,
 } from "../orchestrator/session-service.js";
@@ -58,6 +62,42 @@ export async function joinRoutes(app: FastifyInstance): Promise<void> {
           participantId,
           archetypeKey,
           name,
+        });
+        const response: SelectCharacterResponse = { character };
+        return reply.code(201).send(response);
+      } catch (err) {
+        return handleError(reply, err);
+      }
+    },
+  );
+
+  // The campaign's roster of existing heroes a participant can recruit.
+  app.get<{ Params: { sessionId: string } }>(
+    "/api/sessions/:sessionId/characters/available",
+    async (req, reply) => {
+      try {
+        const characters = await listRecruitableCharacters(req.params.sessionId);
+        const response: AvailableCharactersResponse = { characters };
+        return reply.send(response);
+      } catch (err) {
+        return handleError(reply, err);
+      }
+    },
+  );
+
+  // Recruit an existing campaign character into this session (reuse a hero).
+  app.post<{ Params: { sessionId: string }; Body: RecruitCharacterRequest }>(
+    "/api/sessions/:sessionId/characters/recruit",
+    async (req, reply) => {
+      const { participantId, characterId } = req.body;
+      if (!participantId || !characterId) {
+        return reply.code(400).send({ error: "bad_request", message: "participantId, characterId required" });
+      }
+      try {
+        const character = await recruitCharacter({
+          sessionId: req.params.sessionId,
+          participantId,
+          characterId,
         });
         const response: SelectCharacterResponse = { character };
         return reply.code(201).send(response);

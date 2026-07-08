@@ -84,6 +84,17 @@ export interface SelectCharacterResponse {
   character: Character;
 }
 
+/** Recruit an existing campaign character into this session (reuse a hero). */
+export interface RecruitCharacterRequest {
+  participantId: Uuid;
+  characterId: Uuid;
+}
+
+/** The campaign's roster of existing characters a participant may recruit. */
+export interface AvailableCharactersResponse {
+  characters: Character[];
+}
+
 export interface UpdateCharacterNameRequest {
   name: string;
 }

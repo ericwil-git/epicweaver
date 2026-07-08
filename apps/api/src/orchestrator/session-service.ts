@@ -21,12 +21,15 @@ import { generateRoomCode } from "../persistence/room-code.js";
 import {
   getAdventureMeta,
   getParticipantByClient,
+  getCharacter,
   getSession,
   getSessionByRoomCode,
+  assignCharacterToPlayer,
   insertCharacter,
   insertParticipant,
   insertPlayer,
   insertSession,
+  listCampaignCharacters,
   listCharactersForSession,
   listParticipants,
   updateSessionPhase,
@@ -227,6 +230,67 @@ export async function selectCharacter(args: {
       maxHp: character.maxHp,
     });
     return character;
+  });
+}
+
+/**
+ * The campaign's roster of existing characters a participant may recruit into
+ * this session (reuse scope = campaign).
+ */
+export async function listRecruitableCharacters(
+  sessionId: string,
+): Promise<Character[]> {
+  const session = await getSession(sessionId);
+  if (!session) throw new SessionError("Session not found", 404);
+  const campaignId = await resolveCampaignId(session.adventureId);
+  return listCampaignCharacters(campaignId);
+}
+
+/**
+ * Recruit an existing campaign character into this session: hand control to the
+ * requesting participant and give the hero a fresh per-session instance at full
+ * HP. The persistent sheet (attributes, gear, level) is reused as-is.
+ */
+export async function recruitCharacter(args: {
+  sessionId: string;
+  participantId: string;
+  characterId: string;
+}): Promise<Character> {
+  const session = await getSession(args.sessionId);
+  if (!session) throw new SessionError("Session not found", 404);
+
+  const participants = await listParticipants(args.sessionId);
+  const participant = participants.find((p) => p.id === args.participantId);
+  if (!participant) throw new SessionError("Participant not found", 404);
+
+  const character = await getCharacter(args.characterId);
+  if (!character) throw new SessionError("Character not found", 404);
+
+  const campaignId = await resolveCampaignId(session.adventureId);
+  if (character.campaignId !== campaignId) {
+    // Reuse is campaign-scoped: a hero belongs to its campaign's roster.
+    throw new SessionError("Character is not in this campaign", 403);
+  }
+
+  return withTransaction(async (client) => {
+    const recruited = await assignCharacterToPlayer(
+      client,
+      character.id,
+      participant.playerId,
+    );
+    if (!recruited) throw new SessionError("Character not found", 404);
+    await appendEvent(client, args.sessionId, "character.recruited", {
+      participantId: participant.id,
+      characterId: recruited.id,
+    });
+    // Fresh per-session instance at full HP (injuries reset each session).
+    await ensureCharacterInstance(client, {
+      sessionId: args.sessionId,
+      characterId: recruited.id,
+      currentHp: recruited.maxHp,
+      maxHp: recruited.maxHp,
+    });
+    return recruited;
   });
 }
 

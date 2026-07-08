@@ -320,6 +320,30 @@ export async function listCharactersForSession(
   return rows.map(toCharacter);
 }
 
+/** Every character in a campaign — the shared roster a player can recruit from. */
+export async function listCampaignCharacters(
+  campaignId: string,
+): Promise<Character[]> {
+  const rows = await query<CharacterRow>(
+    `select * from character where campaign_id = $1 order by name asc`,
+    [campaignId],
+  );
+  return rows.map(toCharacter);
+}
+
+/** Reassign a character to a player (recruiting a hero to the active controller). */
+export async function assignCharacterToPlayer(
+  client: PoolClient,
+  characterId: string,
+  playerId: string,
+): Promise<Character | null> {
+  const result = await client.query<CharacterRow>(
+    `update character set player_id = $2 where id = $1 returning *`,
+    [characterId, playerId],
+  );
+  return result.rows[0] ? toCharacter(result.rows[0]) : null;
+}
+
 export async function updateCharacterName(
   id: string,
   name: string,
