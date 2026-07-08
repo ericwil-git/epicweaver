@@ -205,6 +205,57 @@ input {
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .dot.on { background: #7fe0a8; }
 .dot.off { background: #a04c4c; }
+
+/* --- Combat: initiative & turn tracker (slice 1) --- */
+.combat-rail { margin-bottom: 0.75rem; }
+.turn-rail {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.turn-entry {
+  display: grid;
+  grid-template-columns: 1.75rem 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid transparent;
+}
+.turn-entry.active {
+  background: rgba(127, 224, 168, 0.14);
+  border-left-color: var(--accent);
+  font-weight: 700;
+}
+.turn-entry.defeated { opacity: 0.45; text-decoration: line-through; }
+.turn-init {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  opacity: 0.75;
+  font-size: 0.85rem;
+}
+.turn-kind { font-size: 0.7rem; text-transform: uppercase; opacity: 0.7; }
+.turn-kind.creature { color: #e0a17f; }
+.turn-kind.character { color: #7fb3e0; }
+.turn-hp { font-variant-numeric: tabular-nums; opacity: 0.85; font-size: 0.85rem; }
+.turn-banner {
+  width: 100%;
+  padding: 0.6rem 1rem;
+  border-radius: 10px;
+  text-align: center;
+  background: var(--panel);
+  opacity: 0.85;
+}
+.turn-banner.your-turn {
+  background: rgba(127, 224, 168, 0.18);
+  color: var(--accent);
+  font-weight: 700;
+  opacity: 1;
+}
 .narration {
   width: 100%;
   background: var(--panel);

@@ -233,6 +233,8 @@ export async function buildSnapshot(
     listParticipants(sessionId),
     listCharactersForSession(sessionId),
   ]);
+  const { buildCombatView } = await import("./combat-service.js");
+  const combat = await buildCombatView(sessionId);
 
   return {
     session,
@@ -244,6 +246,7 @@ export async function buildSnapshot(
     safety: adventure.safetyProfile as unknown as SessionSnapshot["safety"],
     participants,
     characters,
+    combat,
     currentSceneId: session.currentSceneId,
     lastSeq: session.lastSeq,
   };

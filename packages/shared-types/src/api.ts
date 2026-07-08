@@ -10,6 +10,7 @@ import type {
   SafetyProfile,
   Session,
   SessionSummary,
+  TokenKind,
   Uuid,
 } from "./domain.js";
 
@@ -87,6 +88,31 @@ export interface UpdateCharacterNameRequest {
   name: string;
 }
 
+// ---- Combat (initiative & turn tracker) ----
+
+/** One row in the turn-order rail, resolved for display (name + HP). */
+export interface CombatActorView {
+  actorId: Uuid;
+  name: string;
+  kind: TokenKind;
+  initiative: number;
+  currentHp: number;
+  maxHp: number;
+  defeated: boolean;
+}
+
+/** Client-facing view of the active combat, rebuilt from combat_state. */
+export interface CombatView {
+  active: boolean;
+  round: number;
+  activeActorId: Uuid | null;
+  order: CombatActorView[];
+}
+
+export interface CombatActionResponse {
+  combat: CombatView;
+}
+
 // ---- Snapshot ----
 
 export interface SessionSnapshot {
@@ -95,6 +121,7 @@ export interface SessionSnapshot {
   safety: SafetyProfile;
   participants: ParticipantSession[];
   characters: Character[];
+  combat: CombatView | null;
   currentSceneId: Uuid | null;
   lastSeq: number;
 }

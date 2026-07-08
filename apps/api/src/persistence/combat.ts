@@ -1,0 +1,199 @@
+/**
+ * Combat persistence: combat_state (initiative + turn tracker) and the
+ * creature instances that occupy the turn order (§12.4).
+ */
+
+import type { PoolClient } from "pg";
+import type { TurnOrderEntry, Uuid } from "@epicweaver/shared-types";
+import { query, queryOne } from "./db.js";
+
+// ---------------------------------------------------------------------------
+// combat_state
+// ---------------------------------------------------------------------------
+
+interface CombatStateRow {
+  session_id: string;
+  round: number;
+  turn_order: TurnOrderEntry[];
+  active_actor_id: string | null;
+  active: boolean;
+}
+
+export interface CombatStateRecord {
+  sessionId: Uuid;
+  round: number;
+  turnOrder: TurnOrderEntry[];
+  activeActorId: Uuid | null;
+  active: boolean;
+}
+
+function toCombatState(row: CombatStateRow): CombatStateRecord {
+  return {
+    sessionId: row.session_id,
+    round: row.round,
+    turnOrder: row.turn_order,
+    activeActorId: row.active_actor_id,
+    active: row.active,
+  };
+}
+
+export async function getCombatState(
+  sessionId: string,
+): Promise<CombatStateRecord | null> {
+  const row = await queryOne<CombatStateRow>(
+    `select session_id, round, turn_order, active_actor_id, active
+       from combat_state
+      where session_id = $1`,
+    [sessionId],
+  );
+  return row ? toCombatState(row) : null;
+}
+
+/** Replace any prior combat for the session with a fresh, active encounter. */
+export async function startCombatState(
+  client: PoolClient,
+  args: {
+    sessionId: string;
+    round: number;
+    turnOrder: TurnOrderEntry[];
+    activeActorId: Uuid | null;
+  },
+): Promise<void> {
+  await client.query(`delete from combat_state where session_id = $1`, [
+    args.sessionId,
+  ]);
+  await client.query(
+    `insert into combat_state
+       (session_id, round, turn_order, active_actor_id, active)
+     values ($1, $2, $3, $4, true)`,
+    [
+      args.sessionId,
+      args.round,
+      JSON.stringify(args.turnOrder),
+      args.activeActorId,
+    ],
+  );
+}
+
+export async function updateActiveTurn(
+  client: PoolClient,
+  sessionId: string,
+  activeActorId: Uuid,
+  round: number,
+): Promise<void> {
+  await client.query(
+    `update combat_state
+        set active_actor_id = $2, round = $3
+      where session_id = $1`,
+    [sessionId, activeActorId, round],
+  );
+}
+
+export async function deactivateCombat(
+  client: PoolClient,
+  sessionId: string,
+): Promise<void> {
+  await client.query(
+    `update combat_state set active = false where session_id = $1`,
+    [sessionId],
+  );
+}
+
+// ---------------------------------------------------------------------------
+// creature templates + instances
+// ---------------------------------------------------------------------------
+
+export interface EnemyTemplate {
+  id: Uuid;
+  name: string;
+  kind: "npc" | "enemy" | "boss";
+  baseHp: number;
+  defense: number;
+  movement: number;
+}
+
+export async function listEnemyTemplates(
+  adventureId: string,
+): Promise<EnemyTemplate[]> {
+  const rows = await query<{
+    id: string;
+    name: string;
+    kind: "npc" | "enemy" | "boss";
+    base_hp: number;
+    defense: number;
+    movement: number;
+  }>(
+    `select id, name, kind, base_hp, defense, movement
+       from creature_template
+      where adventure_id = $1 and kind in ('enemy','boss')
+      order by base_hp asc`,
+    [adventureId],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    kind: r.kind,
+    baseHp: r.base_hp,
+    defense: r.defense,
+    movement: r.movement,
+  }));
+}
+
+export interface CreatureInstanceRecord {
+  id: Uuid;
+  name: string;
+  currentHp: number;
+  maxHp: number;
+  movement: number;
+  defeated: boolean;
+}
+
+export async function clearCreatureInstances(
+  client: PoolClient,
+  sessionId: string,
+): Promise<void> {
+  await client.query(`delete from creature_instance where session_id = $1`, [
+    sessionId,
+  ]);
+}
+
+export async function spawnCreatureInstance(
+  client: PoolClient,
+  args: { sessionId: string; templateId: Uuid; currentHp: number },
+): Promise<Uuid> {
+  const result = await client.query<{ id: string }>(
+    `insert into creature_instance (session_id, template_id, current_hp)
+     values ($1, $2, $3)
+     returning id`,
+    [args.sessionId, args.templateId, args.currentHp],
+  );
+  return result.rows[0]!.id;
+}
+
+/** All creature instances for a session, resolved with their template names. */
+export async function listCreatureInstances(
+  sessionId: string,
+): Promise<CreatureInstanceRecord[]> {
+  const rows = await query<{
+    id: string;
+    name: string;
+    current_hp: number;
+    base_hp: number;
+    movement: number;
+    defeated: boolean;
+  }>(
+    `select ci.id, ct.name, ci.current_hp, ct.base_hp, ct.movement, ci.defeated
+       from creature_instance ci
+       join creature_template ct on ct.id = ci.template_id
+      where ci.session_id = $1`,
+    [sessionId],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    currentHp: r.current_hp,
+    maxHp: r.base_hp,
+    movement: r.movement,
+    defeated: r.defeated,
+  }));
+}

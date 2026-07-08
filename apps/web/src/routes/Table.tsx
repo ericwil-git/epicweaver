@@ -38,8 +38,10 @@ export function TableRoute() {
   const presence = useClientState((s) => s.presence);
   const narration = useClientState((s) => s.narration);
   const recap = useClientState((s) => s.recap);
+  const combat = useClientState((s) => s.combat);
   const [recapBusy, setRecapBusy] = useState(false);
   const [beginBusy, setBeginBusy] = useState(false);
+  const [combatBusy, setCombatBusy] = useState(false);
 
   // Pre-play phases where the adventure hasn't started yet.
   const preplay = phase === "character_select" || phase === "scene_intro";
@@ -69,6 +71,20 @@ export function TableRoute() {
       /* ignore */
     } finally {
       setRecapBusy(false);
+    }
+  }
+
+  async function runCombat(action: "start" | "next" | "end") {
+    if (!sessionId) return;
+    setCombatBusy(true);
+    try {
+      if (action === "start") await api.startCombat(sessionId);
+      else if (action === "next") await api.advanceTurn(sessionId);
+      else await api.endCombat(sessionId);
+    } catch {
+      /* ignore */
+    } finally {
+      setCombatBusy(false);
     }
   }
 
@@ -125,6 +141,35 @@ export function TableRoute() {
         </section>
 
         <aside className="side-panel">
+          {combat?.active && (
+            <section className="combat-rail">
+              <h3>Combat · Round {combat.round}</h3>
+              <ol className="turn-rail">
+                {combat.order.map((a) => (
+                  <li
+                    key={a.actorId}
+                    className={[
+                      "turn-entry",
+                      a.actorId === combat.activeActorId ? "active" : "",
+                      a.defeated ? "defeated" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    <span className="turn-init">{a.initiative}</span>
+                    <span className="turn-name">{a.name}</span>
+                    <span className={`turn-kind ${a.kind}`}>
+                      {a.kind === "creature" ? "foe" : "hero"}
+                    </span>
+                    <span className="turn-hp">
+                      {a.currentHp}/{a.maxHp}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
           <h3>Party</h3>
           <ul className="party-list">
             {characters.length === 0 && <li className="hint">Awaiting heroes…</li>}
@@ -171,9 +216,38 @@ export function TableRoute() {
               {beginBusy ? "Starting…" : "Begin Adventure"}
             </button>
           ) : (
-            <button type="button" onClick={wrapUp} disabled={recapBusy}>
-              {recapBusy ? "Writing Recap…" : "Wrap Up & Recap"}
-            </button>
+            <>
+              {combat?.active ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void runCombat("next")}
+                    disabled={combatBusy}
+                  >
+                    {combatBusy ? "…" : "Next Turn ▶"}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => void runCombat("end")}
+                    disabled={combatBusy}
+                  >
+                    End Combat
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void runCombat("start")}
+                  disabled={combatBusy}
+                >
+                  {combatBusy ? "Starting…" : "Start Combat ⚔️"}
+                </button>
+              )}
+              <button type="button" onClick={wrapUp} disabled={recapBusy}>
+                {recapBusy ? "Writing Recap…" : "Wrap Up & Recap"}
+              </button>
+            </>
           )}
         </div>
       )}

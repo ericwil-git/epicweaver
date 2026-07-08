@@ -6,6 +6,8 @@
 import type {
   Campaign,
   Character,
+  CombatActionResponse,
+  CombatView,
   CreateCampaignResponse,
   CreateSessionResponse,
   JoinResponse,
@@ -142,6 +144,30 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ toPhase }),
     });
+  },
+
+  async startCombat(sessionId: string): Promise<CombatView> {
+    const r = await request<CombatActionResponse>(
+      `/api/sessions/${sessionId}/combat/start`,
+      { method: "POST" },
+    );
+    return r.combat;
+  },
+
+  async advanceTurn(sessionId: string): Promise<CombatView> {
+    const r = await request<CombatActionResponse>(
+      `/api/sessions/${sessionId}/combat/next`,
+      { method: "POST" },
+    );
+    return r.combat;
+  },
+
+  async endCombat(sessionId: string): Promise<CombatView> {
+    const r = await request<CombatActionResponse>(
+      `/api/sessions/${sessionId}/combat/end`,
+      { method: "POST" },
+    );
+    return r.combat;
   },
 
   async selectCharacter(

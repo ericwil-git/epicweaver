@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from "react";
 import type {
   Character,
+  CombatView,
   ParticipantSession,
   ServerEvent,
   SessionPhase,
@@ -29,6 +30,7 @@ export interface ClientState {
   adventureTitle: string | null;
   participants: ParticipantSession[];
   characters: Character[];
+  combat: CombatView | null;
   presence: Record<string, "connected" | "disconnected">;
   narration: string;
   notifications: string[];
@@ -46,6 +48,7 @@ const initial: ClientState = {
   adventureTitle: null,
   participants: [],
   characters: [],
+  combat: null,
   presence: {},
   narration: "",
   notifications: [],
@@ -93,6 +96,7 @@ class Store {
       adventureTitle: snap.adventure.title,
       participants: snap.participants,
       characters: snap.characters,
+      combat: snap.combat ?? null,
     });
   }
 
@@ -106,6 +110,26 @@ class Store {
       case "session.phase":
         this.set({ phase: event.payload.phase });
         break;
+      case "state.diff": {
+        for (const change of event.payload.changes) {
+          if (change.entity === "combat") {
+            this.set({ combat: change.fields as unknown as CombatView });
+          }
+        }
+        break;
+      }
+      case "turn.change": {
+        if (this.state.combat) {
+          this.set({
+            combat: {
+              ...this.state.combat,
+              activeActorId: event.payload.activeActorId,
+              round: event.payload.round,
+            },
+          });
+        }
+        break;
+      }
       case "presence":
         this.set({
           presence: {

@@ -25,10 +25,14 @@ export function PlayerRoute() {
   const connection = useClientState((s) => s.connection);
   const phase = useClientState((s) => s.phase);
   const characters = useClientState((s) => s.characters);
+  const combat = useClientState((s) => s.combat);
   const privateMessages = useClientState((s) => s.privateMessages);
   const notifications = useClientState((s) => s.notifications);
 
   const mine = characters.find((c) => c.name === nickname) ?? characters.at(-1) ?? null;
+  const isMyTurn = Boolean(
+    combat?.active && mine && combat.activeActorId === mine.id,
+  );
 
   const [utterance, setUtterance] = useState("");
   const [isDm, setIsDm] = useState(false);
@@ -140,6 +144,20 @@ export function PlayerRoute() {
         </div>
         <span className={`badge conn-${connection}`}>{connection}</span>
       </header>
+
+      {combat?.active && (
+        <section
+          className={isMyTurn ? "turn-banner your-turn" : "turn-banner"}
+          aria-live="polite"
+        >
+          {isMyTurn
+            ? "⚔️ It's your turn!"
+            : `Round ${combat.round} · waiting for ${
+                combat.order.find((a) => a.actorId === combat.activeActorId)
+                  ?.name ?? "…"
+              }`}
+        </section>
+      )}
 
       {mine && (
         <section className="sheet">
