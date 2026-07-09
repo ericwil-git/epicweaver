@@ -18,7 +18,8 @@
           "id": "shield_break",
           "name": "Shield Break",
           "slot": "primary",
-          "description": "Ignore partial cover; target becomes Staggered on hit."
+          "description": "Ignore partial cover; target becomes Staggered on hit.",
+          "effect": { "kind": "attack", "target": "enemy", "amount": "1d10+4", "toHitBonus": 1 }
         }
       ],
       "abilityChoices": [
@@ -83,14 +84,16 @@
           "id": "ember_bolt",
           "name": "Ember Bolt",
           "slot": "primary",
-          "description": "+6 attack, range 8, 1d8+4 fire."
+          "description": "+6 attack, range 8, 1d8+4 fire.",
+          "effect": { "kind": "attack", "target": "enemy", "amount": "1d8+4", "toHitBonus": 2 }
         },
         {
           "id": "cinder_burst",
           "name": "Cinder Burst",
           "slot": "primary",
           "description": "2-tile radius; DT 14 Agility save or 2d6 fire, half on save.",
-          "uses": 3
+          "uses": 3,
+          "effect": { "kind": "attack", "target": "enemy", "amount": "2d6" }
         }
       ],
       "abilityChoices": [
@@ -113,7 +116,8 @@
               "slot": "primary",
               "kind": "spell",
               "description": "A line of fire 4 tiles long; DT 13 Agility save or 1d6 fire.",
-              "uses": 3
+              "uses": 3,
+              "effect": { "kind": "attack", "target": "enemy", "amount": "1d6" }
             },
             {
               "id": "ember_sight",
@@ -170,7 +174,8 @@
           "id": "precision_strike",
           "name": "Precision Strike",
           "slot": "primary",
-          "description": "Add +2d6 if attacking from Hidden or with Edge."
+          "description": "Add +2d6 if attacking from Hidden or with Edge.",
+          "effect": { "kind": "attack", "target": "enemy", "amount": "3d6+2", "toHitBonus": 2 }
         }
       ],
       "abilityChoices": [
@@ -237,7 +242,8 @@
           "name": "Mend Wounds",
           "slot": "primary",
           "description": "Heal ally 2d6+3.",
-          "uses": 3
+          "uses": 3,
+          "effect": { "kind": "heal", "target": "self", "amount": "2d6+3" }
         },
         {
           "id": "snaring_vines",
@@ -265,7 +271,8 @@
               "name": "Thorn Whip",
               "slot": "primary",
               "kind": "spell",
-              "description": "Range 4; 1d6 and drag the target 1 tile toward you."
+              "description": "Range 4; 1d6 and drag the target 1 tile toward you.",
+              "effect": { "kind": "attack", "target": "enemy", "amount": "1d6" }
             },
             {
               "id": "speak_with_beasts",
@@ -323,7 +330,8 @@
           "id": "twin_shot",
           "name": "Twin Shot",
           "slot": "primary",
-          "description": "Loose two arrows at one target, or one each at two adjacent foes."
+          "description": "Loose two arrows at one target, or one each at two adjacent foes.",
+          "effect": { "kind": "attack", "target": "enemy", "amount": "2d8+2" }
         }
       ],
       "abilityChoices": [
@@ -344,7 +352,8 @@
               "name": "Pinning Shot",
               "slot": "primary",
               "kind": "technique",
-              "description": "A hit reduces the target's movement to 0 until its next turn."
+              "description": "A hit reduces the target's movement to 0 until its next turn.",
+              "effect": { "kind": "attack", "target": "enemy", "amount": "1d8+2" }
             },
             {
               "id": "beast_bond",
@@ -388,14 +397,16 @@
           "id": "frost_bolt",
           "name": "Frost Bolt",
           "slot": "primary",
-          "description": "+6 attack, range 8, 1d8+4 cold; a hit reduces the target's movement by 2 until its next turn."
+          "description": "+6 attack, range 8, 1d8+4 cold; a hit reduces the target's movement by 2 until its next turn.",
+          "effect": { "kind": "attack", "target": "enemy", "amount": "1d8+4", "toHitBonus": 2 }
         },
         {
           "id": "rime_nova",
           "name": "Rime Nova",
           "slot": "primary",
           "description": "2-tile radius; DT 14 Endurance save or 2d6 cold and Slowed, half and no slow on save.",
-          "uses": 3
+          "uses": 3,
+          "effect": { "kind": "attack", "target": "enemy", "amount": "2d6" }
         }
       ],
       "abilityChoices": [
@@ -424,7 +435,8 @@
               "name": "Chill Touch",
               "slot": "primary",
               "kind": "spell",
-              "description": "Range 4; 1d6 cold and the target cannot take reactions until its next turn."
+              "description": "Range 4; 1d6 cold and the target cannot take reactions until its next turn.",
+              "effect": { "kind": "attack", "target": "enemy", "amount": "1d6" }
             },
             {
               "id": "frost_sight",
@@ -468,7 +480,8 @@
           "id": "backstab",
           "name": "Backstab",
           "slot": "primary",
-          "description": "Add +2d6 when an ally is adjacent to your target, or when you strike from Hidden."
+          "description": "Add +2d6 when an ally is adjacent to your target, or when you strike from Hidden.",
+          "effect": { "kind": "attack", "target": "enemy", "amount": "3d6+2", "toHitBonus": 2 }
         },
         {
           "id": "cunning_action",

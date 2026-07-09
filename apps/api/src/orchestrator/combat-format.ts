@@ -44,15 +44,19 @@ export function formatAttackLine(
   targetName: string,
   res: AttackResult,
   attackerParts?: Modifier[],
+  action?: string,
 ): string {
+  // When a named action is used (ability/spell/named weapon), lead with it so
+  // the log reads "Thorn uses Precision Strike — …".
+  const verb = action ? `uses ${action} and ` : "";
   if (!res.hit) {
     switch (mode) {
       case "family":
-        return `${attackerName} swings at ${targetName} — but misses!`;
+        return `${attackerName} ${verb}swings at ${targetName} — but misses!`;
       case "expert":
-        return `${attackerName} attacks ${targetName}: ${expertToHit(res, attackerParts)} vs def ${res.targetDefense} — miss.`;
+        return `${attackerName} ${action ? `uses ${action} on` : "attacks"} ${targetName}: ${expertToHit(res, attackerParts)} vs def ${res.targetDefense} — miss.`;
       default:
-        return `${attackerName} attacks ${targetName} — a miss.`;
+        return `${attackerName} ${action ? `uses ${action} on` : "attacks"} ${targetName} — a miss.`;
     }
   }
 
@@ -61,16 +65,39 @@ export function formatAttackLine(
   switch (mode) {
     case "family": {
       const flourish = res.critical ? " — a mighty blow!" : "!";
-      return `${attackerName} strikes ${targetName} for ${res.damageRolled}${flourish}${fell}`;
+      return `${attackerName} ${verb}strikes ${targetName} for ${res.damageRolled}${flourish}${fell}`;
     }
     case "expert": {
       const crit = res.critical ? " (crit!)" : "";
-      return `${attackerName} hits ${targetName}: ${expertToHit(res, attackerParts)} vs def ${res.targetDefense}${crit} → ${res.damageRolled} damage.${fell}`;
+      const lead = action ? `uses ${action} on` : "hits";
+      return `${attackerName} ${lead} ${targetName}: ${expertToHit(res, attackerParts)} vs def ${res.targetDefense}${crit} → ${res.damageRolled} damage.${fell}`;
     }
     default: {
       const crit = res.critical ? " (critical!)" : "";
-      return `${attackerName} hits ${targetName} for ${res.damageRolled}${crit}.${fell}`;
+      return `${attackerName} ${verb}hits ${targetName} for ${res.damageRolled}${crit}.${fell}`;
     }
+  }
+}
+
+/** Format a self-heal per presentation mode. */
+export function formatHealLine(
+  mode: PresentationMode,
+  actorName: string,
+  action: string,
+  healed: number,
+): string {
+  if (healed <= 0) {
+    return mode === "expert"
+      ? `${actorName} uses ${action}: already at full health.`
+      : `${actorName} uses ${action}, but is already hale.`;
+  }
+  switch (mode) {
+    case "family":
+      return `${actorName} uses ${action} and mends ${healed} HP!`;
+    case "expert":
+      return `${actorName} uses ${action}: heals ${healed} HP.`;
+    default:
+      return `${actorName} uses ${action}, restoring ${healed} HP.`;
   }
 }
 

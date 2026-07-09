@@ -206,6 +206,36 @@ export interface CombatActionResponse {
   result?: AttackOutcome;
 }
 
+// ---- Generalized combat action (weapon / ability / spell) ----
+
+export interface UseActionRequest {
+  attackerId: Uuid;
+  /** "weapon" = a wielded weapon; "ability" = a granted ability or spell. */
+  kind: "weapon" | "ability";
+  /** Weapon inventory-item id or ability id. Omit for the default weapon. */
+  ref?: string;
+  /** Required for enemy-targeted actions (attacks); omit for self actions. */
+  targetId?: Uuid;
+}
+
+/** The immediate result of a used action, for instant attacker feedback. */
+export interface CombatActionOutcome {
+  actorName: string;
+  actionName: string;
+  kind: "attack" | "heal";
+  targetName: string;
+  hit?: boolean;
+  critical?: boolean;
+  damage?: number;
+  targetDefeated?: boolean;
+  healed?: number;
+}
+
+export interface UseActionResponse {
+  combat: CombatView;
+  outcome: CombatActionOutcome;
+}
+
 // ---- Snapshot ----
 
 export interface SessionSnapshot {

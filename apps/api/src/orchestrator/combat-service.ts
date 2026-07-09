@@ -14,6 +14,7 @@
 import type {
   AttackOutcome,
   AttackResult,
+  CombatActionOutcome,
   CombatActorView,
   CombatView,
   RulesProfile,
@@ -30,12 +31,15 @@ import {
   creatureStatsForTier,
   resolveAttack,
   resolveStat,
+  rollDamage,
   rollInitiative,
+  toModifiers,
   type InitiativeActor,
 } from "@epicweaver/rules-engine";
 import { withTransaction } from "../persistence/db.js";
 import { appendEvent } from "../persistence/event-log.js";
 import {
+  getCharacter,
   getSession,
   listCharactersForSession,
   updateSessionPhase,
@@ -56,7 +60,7 @@ import {
 } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
-import { formatAttackLine, formatOutcomeLine } from "./combat-format.js";
+import { formatAttackLine, formatHealLine, formatOutcomeLine } from "./combat-format.js";
 import {
   equippedAttackModifiers,
   equippedDefenseModifiers,
@@ -308,11 +312,12 @@ async function performAttack(
   attacker: Combatant,
   target: Combatant,
   profile: RulesProfile,
+  override?: { attackBonus?: StatValue; damageExpr?: string; actionLabel?: string },
 ): Promise<AttackResult> {
   // Enemy scaling is the difficulty dial: only creatures (foes) are scaled;
   // hero attacks are never touched by the profile.
   const isEnemy = attacker.kind === "creature";
-  const resolvedBonus = resolveStat(attacker.attackBonus);
+  const resolvedBonus = resolveStat(override?.attackBonus ?? attacker.attackBonus);
   const attackBonus = isEnemy
     ? resolvedBonus.total + profile.enemyScaling.toHitModifier
     : resolvedBonus.total;
@@ -322,7 +327,7 @@ async function performAttack(
     attackerId: attacker.id,
     targetId: target.id,
     attackBonus,
-    damageExpr: attacker.damageExpr,
+    damageExpr: override?.damageExpr ?? attacker.damageExpr,
     targetDefense: target.defense,
     targetHp: target.currentHp,
     damageMultiplier,
@@ -367,6 +372,7 @@ async function performAttack(
       target.name,
       res,
       resolvedBonus.parts,
+      override?.actionLabel,
     ),
   );
   const view = await buildCombatView(sessionId);
@@ -549,6 +555,154 @@ export async function attack(
   const res = await performAttack(sessionId, attacker, target, profile);
   const outcome: AttackOutcome = {
     attackerName: attacker.name,
+    targetName: target.name,
+    hit: res.hit,
+    critical: res.critical,
+    damage: res.damageRolled,
+    targetDefeated: res.targetDefeated,
+  };
+
+  const combat =
+    livingCreatures(roster).length === 0
+      ? await (async () => {
+          const view = await endCombat(
+            sessionId,
+            formatOutcomeLine(profile.presentation, "victory"),
+          );
+          await awardVictoryXp(sessionId, roster);
+          return view;
+        })()
+      : await resolveTurnsUntilHero(sessionId, attackerId, state.round, profile);
+  return { combat, outcome };
+}
+
+/**
+ * Use an action on your turn: a weapon (default or a specific wielded weapon),
+ * or a granted ability/spell. Attacks target a foe and resolve like a normal
+ * strike (with the action's damage + to-hit); heals restore the caster's HP.
+ * One action ends the turn, just like a basic attack.
+ */
+export async function useAction(input: {
+  sessionId: string;
+  attackerId: string;
+  kind: "weapon" | "ability";
+  ref?: string;
+  targetId?: string;
+}): Promise<{ combat: CombatView; outcome: CombatActionOutcome }> {
+  const { sessionId, attackerId } = input;
+  const state = await getCombatState(sessionId);
+  if (!state || !state.active) throw new SessionError("No active combat", 409);
+  if (state.activeActorId !== attackerId) {
+    throw new SessionError("It is not that hero's turn", 409);
+  }
+
+  const roster = await loadRoster(sessionId);
+  const attacker = roster.get(attackerId);
+  if (!attacker || attacker.kind !== "character" || attacker.defeated) {
+    throw new SessionError("Invalid attacker", 409);
+  }
+  const character = await getCharacter(attackerId);
+  if (!character) throw new SessionError("Character not found", 404);
+
+  const profile = resolveRulesProfile(sessionId);
+
+  // ---- Resolve which action this is (weapon / ability) into a common shape ----
+  let label: string | undefined; // undefined = the plain default weapon
+  let effectKind: "attack" | "heal" = "attack";
+  let attackBonus: StatValue = attacker.attackBonus;
+  let damageExpr = attacker.damageExpr;
+  let healExpr = "1d6";
+
+  if (input.kind === "weapon") {
+    if (input.ref) {
+      const item = (character.inventory ?? []).find(
+        (i) => i.id === input.ref && i.equipped,
+      );
+      if (!item) throw new SessionError("Weapon not available", 400);
+      attackBonus = [
+        ...heroAttackBonus(character.attributes),
+        ...(item.attackModifiers ?? []),
+      ];
+      damageExpr = item.damage ?? heroDamageExpr(character.attributes);
+      label = item.name;
+    }
+  } else {
+    const ability = (character.abilities ?? []).find((a) => a.id === input.ref);
+    if (!ability) throw new SessionError("Ability not found", 404);
+    if (!ability.effect) {
+      throw new SessionError(
+        `${ability.name} can't be used as a combat action`,
+        400,
+      );
+    }
+    label = ability.name;
+    effectKind = ability.effect.kind;
+    if (effectKind === "attack") {
+      const bonus = ability.effect.toHitBonus ?? 0;
+      attackBonus =
+        bonus !== 0
+          ? [
+              ...toModifiers(attacker.attackBonus),
+              { source: ability.name, type: "circumstance", value: bonus },
+            ]
+          : attacker.attackBonus;
+      damageExpr = ability.effect.amount ?? attacker.damageExpr;
+    } else {
+      healExpr = ability.effect.amount ?? "1d6";
+    }
+  }
+
+  // ---- Self heal ----
+  if (effectKind === "heal") {
+    const roll = rollDamage(rng, healExpr);
+    const healed = Math.max(0, Math.min(attacker.maxHp - attacker.currentHp, roll.total));
+    const after = attacker.currentHp + healed;
+    await withTransaction(async (client) => {
+      await updateCharacterInstanceHp(client, sessionId, attackerId, after, false);
+      await appendEvent(client, sessionId, "action.resolved", {
+        attackerId,
+        action: label,
+        kind: "heal",
+        healed,
+      });
+    });
+    attacker.currentHp = after;
+    broadcastLine(
+      sessionId,
+      formatHealLine(profile.presentation, attacker.name, label ?? "a spell", healed),
+    );
+    const view = await buildCombatView(sessionId);
+    if (view) broadcastCombat(sessionId, view);
+    const outcome: CombatActionOutcome = {
+      actorName: attacker.name,
+      actionName: label ?? "Heal",
+      kind: "heal",
+      targetName: attacker.name,
+      healed,
+    };
+    const combat = await resolveTurnsUntilHero(
+      sessionId,
+      attackerId,
+      state.round,
+      profile,
+    );
+    return { combat, outcome };
+  }
+
+  // ---- Attack a foe ----
+  const target = input.targetId ? roster.get(input.targetId) : undefined;
+  if (!target || target.kind !== "creature" || target.defeated) {
+    throw new SessionError("Invalid target", 409);
+  }
+  const res = await performAttack(sessionId, attacker, target, profile, {
+    attackBonus,
+    damageExpr,
+    actionLabel: label,
+  });
+  const outcome: CombatActionOutcome = {
+    actorName: attacker.name,
+    actionName: label ?? "attack",
+    kind: "attack",
     targetName: target.name,
     hit: res.hit,
     critical: res.critical,

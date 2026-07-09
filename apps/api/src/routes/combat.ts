@@ -3,12 +3,17 @@
  */
 
 import type { FastifyInstance, FastifyReply } from "fastify";
-import type { CombatActionResponse } from "@epicweaver/shared-types";
+import type {
+  CombatActionResponse,
+  UseActionRequest,
+  UseActionResponse,
+} from "@epicweaver/shared-types";
 import {
   advanceCombatTurn,
   attack,
   endCombat,
   startCombat,
+  useAction,
 } from "../orchestrator/combat-service.js";
 import { SessionError } from "../orchestrator/session-service.js";
 
@@ -65,6 +70,32 @@ export async function combatRoutes(app: FastifyInstance): Promise<void> {
         targetId,
       );
       const response: CombatActionResponse = { combat, result: outcome };
+      return reply.send(response);
+    } catch (err) {
+      return handleError(reply, err);
+    }
+  });
+
+  app.post<{
+    Params: { sessionId: string };
+    Body: UseActionRequest;
+  }>("/api/sessions/:sessionId/combat/action", async (req, reply) => {
+    const { attackerId, kind, ref, targetId } = req.body ?? {};
+    if (!attackerId || (kind !== "weapon" && kind !== "ability")) {
+      return reply.code(400).send({
+        error: "bad_request",
+        message: "attackerId and kind ('weapon'|'ability') are required",
+      });
+    }
+    try {
+      const { combat, outcome } = await useAction({
+        sessionId: req.params.sessionId,
+        attackerId,
+        kind,
+        ref,
+        targetId,
+      });
+      const response: UseActionResponse = { combat, outcome };
       return reply.send(response);
     } catch (err) {
       return handleError(reply, err);

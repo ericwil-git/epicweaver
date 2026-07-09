@@ -327,6 +327,24 @@ export interface AbilityDef {
    * every pickable option the same way.
    */
   kind?: "spell" | "technique" | "talent";
+  /**
+   * Mechanical combat effect, present only when the ability can be *used* as a
+   * combat action. Abilities without an effect are passive/flavor and never
+   * appear in the combat "Use" menu. Deliberately small for now: a damaging
+   * strike against a foe, or a self heal.
+   */
+  effect?: AbilityEffect;
+}
+
+/** The combat effect of a usable ability/spell (see {@link AbilityDef.effect}). */
+export interface AbilityEffect {
+  kind: "attack" | "heal";
+  /** Who it targets: an enemy (attack) or the caster themselves (heal). */
+  target: "enemy" | "self";
+  /** Damage or healing dice expression, e.g. "1d8+4" or "2d6+3". */
+  amount?: string;
+  /** Bonus to the attack roll for attack effects (e.g. Precision Strike +2). */
+  toHitBonus?: number;
 }
 
 /**
