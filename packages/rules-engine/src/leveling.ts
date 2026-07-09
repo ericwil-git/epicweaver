@@ -8,8 +8,21 @@
  * changes. Applying stat gains (HP, abilities) is the service's job.
  */
 
+import type { LevelProgress } from "@epicweaver/shared-types";
+
+// Re-export the shared contract so importers of the engine keep working.
+export type { LevelProgress };
+
 /** Levels run 1..MAX_LEVEL. */
 export const MAX_LEVEL = 20;
+
+/** Max-HP gained per level. Flat and modest; tune here. */
+export const HP_PER_LEVEL = 5;
+
+/** Total max-HP gained for a number of levels earned at once. */
+export function hpGainForLevels(levelsGained: number): number {
+  return Math.max(0, Math.floor(levelsGained)) * HP_PER_LEVEL;
+}
 
 /** A tunable XP curve. `perLevel` scales the (triangular) cost per level. */
 export interface LevelCurve {
@@ -43,22 +56,6 @@ export function levelForXp(xp: number, curve: LevelCurve = DEFAULT_LEVEL_CURVE):
 }
 
 /** Where an XP total sits: level, progress into it, and what's left to next. */
-export interface LevelProgress {
-  level: number;
-  xp: number;
-  atMax: boolean;
-  /** Cumulative XP at the start of the current level. */
-  xpForCurrentLevel: number;
-  /** Cumulative XP required for the next level (== current threshold at max). */
-  xpForNextLevel: number;
-  /** XP earned since the start of the current level. */
-  xpIntoLevel: number;
-  /** XP still needed to reach the next level (0 at max). */
-  xpToNext: number;
-  /** Fraction of the way to the next level, 0..1 (1 at max). */
-  progress: number;
-}
-
 export function levelProgress(
   xp: number,
   curve: LevelCurve = DEFAULT_LEVEL_CURVE,

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LEVEL_CURVE,
+  HP_PER_LEVEL,
   MAX_LEVEL,
   awardMilestone,
   awardXp,
+  hpGainForLevels,
   levelForXp,
   levelProgress,
   xpForLevel,
@@ -120,5 +122,17 @@ describe("leveling — awardMilestone", () => {
     const m = awardMilestone(MAX_LEVEL, xpForLevel(MAX_LEVEL));
     expect(m.level).toBe(MAX_LEVEL);
     expect(m.leveledUp).toBe(false);
+  });
+});
+
+describe("leveling — hpGainForLevels", () => {
+  it("grants HP_PER_LEVEL per level earned", () => {
+    expect(hpGainForLevels(1)).toBe(HP_PER_LEVEL);
+    expect(hpGainForLevels(3)).toBe(3 * HP_PER_LEVEL);
+  });
+
+  it("is zero for no levels and never negative", () => {
+    expect(hpGainForLevels(0)).toBe(0);
+    expect(hpGainForLevels(-2)).toBe(0);
   });
 });

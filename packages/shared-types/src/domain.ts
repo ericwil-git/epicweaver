@@ -403,6 +403,22 @@ export interface Player {
   displayName: string;
 }
 
+/**
+ * Where an XP total sits on the leveling curve — everything an XP bar needs.
+ * Computed by the rules-engine; shared so the API/UI can consume it.
+ */
+export interface LevelProgress {
+  level: number;
+  xp: number;
+  atMax: boolean;
+  xpForCurrentLevel: number;
+  xpForNextLevel: number;
+  xpIntoLevel: number;
+  xpToNext: number;
+  /** Fraction of the way to the next level, 0..1 (1 at max). */
+  progress: number;
+}
+
 export interface Character {
   id: Uuid;
   playerId: Uuid;

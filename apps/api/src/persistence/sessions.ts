@@ -249,6 +249,7 @@ interface CharacterRow {
   abilities: Character["abilities"];
   inventory: Character["inventory"];
   level: number;
+  experience: number;
 }
 
 function toCharacter(row: CharacterRow): Character {
@@ -267,6 +268,7 @@ function toCharacter(row: CharacterRow): Character {
     abilities: row.abilities,
     inventory: row.inventory,
     level: row.level,
+    experience: row.experience,
   };
 }
 
@@ -353,6 +355,22 @@ export async function updateCharacterName(
     [id, name],
   );
   return row ? toCharacter(row) : null;
+}
+
+/** Persist a progression change: level, XP total, and (level-up) HP gain. */
+export async function updateCharacterProgression(
+  client: PoolClient,
+  id: string,
+  args: { level: number; experience: number; maxHp: number; currentHp: number },
+): Promise<Character | null> {
+  const result = await client.query<CharacterRow>(
+    `update character
+        set level = $2, experience = $3, max_hp = $4, current_hp = $5
+      where id = $1
+      returning *`,
+    [id, args.level, args.experience, args.maxHp, args.currentHp],
+  );
+  return result.rows[0] ? toCharacter(result.rows[0]) : null;
 }
 
 // --- Adventure lookups for snapshot ---

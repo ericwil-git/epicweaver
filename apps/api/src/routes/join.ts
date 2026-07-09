@@ -7,8 +7,10 @@ import type {
   JoinRequest,
   JoinResponse,
   AvailableCharactersResponse,
+  AwardExperienceRequest,
   CharacterDraftResponse,
   CharacterOptionsResponse,
+  CharacterProgressionResponse,
   FinalizeCharacterDraftRequest,
   RecruitCharacterRequest,
   SelectCharacterRequest,
@@ -31,6 +33,10 @@ import {
   startDraft,
   updateDraft,
 } from "../orchestrator/character-draft-service.js";
+import {
+  awardExperience,
+  levelUp,
+} from "../orchestrator/character-progression-service.js";
 import {
   getCharacter,
   updateCharacterName,
@@ -222,6 +228,49 @@ export async function joinRoutes(app: FastifyInstance): Promise<void> {
         const character = await finalizeDraft(req.params.sessionId, participantId, name);
         const response: SelectCharacterResponse = { character };
         return reply.code(201).send(response);
+      } catch (err) {
+        return handleError(reply, err);
+      }
+    },
+  );
+
+  // ---- Progression (XP + leveling) ----
+
+  // Grant XP to a character. Whether this levels them up depends on the
+  // session's RulesProfile progression dial (xp vs. milestone).
+  app.post<{
+    Params: { sessionId: string; characterId: string };
+    Body: AwardExperienceRequest;
+  }>(
+    "/api/sessions/:sessionId/characters/:characterId/xp",
+    async (req, reply) => {
+      const { amount } = req.body;
+      if (typeof amount !== "number") {
+        return reply.code(400).send({ error: "bad_request", message: "amount (number) required" });
+      }
+      try {
+        const result: CharacterProgressionResponse = await awardExperience({
+          sessionId: req.params.sessionId,
+          characterId: req.params.characterId,
+          amount,
+        });
+        return reply.send(result);
+      } catch (err) {
+        return handleError(reply, err);
+      }
+    },
+  );
+
+  // Explicitly bump a character up one level (a narrative milestone).
+  app.post<{ Params: { sessionId: string; characterId: string } }>(
+    "/api/sessions/:sessionId/characters/:characterId/level-up",
+    async (req, reply) => {
+      try {
+        const result: CharacterProgressionResponse = await levelUp({
+          sessionId: req.params.sessionId,
+          characterId: req.params.characterId,
+        });
+        return reply.send(result);
       } catch (err) {
         return handleError(reply, err);
       }

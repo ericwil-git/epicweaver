@@ -11,6 +11,7 @@ import type {
   Character,
   CharacterDraft,
   CharacterDraftStatus,
+  LevelProgress,
   ParticipantSession,
   RollMethod,
   SafetyProfile,
@@ -147,6 +148,23 @@ export interface FinalizeCharacterDraftRequest {
 export interface CharacterDraftResponse {
   draft: CharacterDraft;
   status: CharacterDraftStatus;
+}
+
+// ---- Progression (XP + leveling) ----
+
+export interface AwardExperienceRequest {
+  amount: number;
+}
+
+/** The outcome of granting XP or a milestone level to a character. */
+export interface CharacterProgressionResponse {
+  character: Character;
+  fromLevel: number;
+  toLevel: number;
+  leveledUp: boolean;
+  levelsGained: number;
+  hpGain: number;
+  progress: LevelProgress;
 }
 
 // ---- Combat (initiative & turn tracker) ----
