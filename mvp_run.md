@@ -131,7 +131,8 @@ player terminal (character sheet, dice, push‑to‑talk, actions).
 1. **Lobby** — Host opens `/admin` and clicks **Start Session**; open the Table URL
    (built from the player URL as shown above) in another tab.
 2. **Character select** — Each player opens `/join`, enters the room code, picks a hero
-   (Bladebound Guardian, Ember Adept, Shadow Scout, or Wildsong Warden).
+   (Guardian, Ember Adept, Frost Adept, Ranger, Shadow Scout, Rogue, or Warden — see
+   [docs/character-system.md](docs/character-system.md)).
 3. **Scene** — Host advances the scene; the Table narrates the opening.
 4. **Play** — On a phone, type or hold-to-talk an action (e.g. *"I inspect the glowing
    cache for hidden runes"*). The engine resolves the check and the Table narrates the

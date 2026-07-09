@@ -25,12 +25,18 @@ be the single reference to check when tuning enemies or extending combat.
 ## 2. Actors, stats, and dice
 
 ### Attributes (characters)
-`might`, `agility`, `endurance`, `intellect`, `insight`, `presence` — integer modifiers
-(archetypes range roughly 0–4). Defined per archetype in
-[packages/seed-content/ashes-of-old-watch/archetypes.json](packages/seed-content/ashes-of-old-watch/archetypes.json).
+`might`, `agility`, `endurance`, `intellect`, `insight`, `presence` — old-school
+**3–18** ability scores. The rules act on the derived **modifier**
+`abilityModifier(score) = floor((score − 10) / 2)` (3 → −4, 10/11 → 0, 18 → +4), not
+the raw score. Defined per archetype in
+[packages/seed-content/ashes-of-old-watch/archetypes.json](packages/seed-content/ashes-of-old-watch/archetypes.json);
+generation + the modifier live in
+[packages/rules-engine/src/character-build.ts](packages/rules-engine/src/character-build.ts).
+See [character-system.md](character-system.md) for creation, ancestry, and the roster.
 
 Each character also has: `maxHp` / `currentHp`, `defense`, `movement`, `abilities[]`,
-`inventory[]`, `level`, `skills{}`.
+`inventory[]`, `level`, `skills{}`. **Live combat HP** is held on a per-session
+`character_instance`, not the persistent sheet ([character-system.md §1](character-system.md)).
 
 ### Creatures
 Creature **templates** (the "stat block") live in
@@ -120,15 +126,21 @@ and the surviving foes act in between — this is expected, not a bug.
 5. Returns `{ hit, critical, damageRolled, targetHpBefore, targetHpAfter, targetDefeated }`.
 
 `performAttack()` in the service then:
-- Persists HP (`creature_instance.current_hp` or `character.current_hp`) and the
-  `defeated` flag; appends an `attack.resolved` game event.
-- Broadcasts the combat line (spoken + logged) and a refreshed combat view.
+- Persists HP to the per-session **`character_instance.current_hp`** (heroes) or
+  `creature_instance.current_hp` (foes) and the `defeated` flag — the persistent
+  character sheet is never touched. Appends an `attack.resolved` game event.
+- Broadcasts the combat line (spoken + logged) and a refreshed combat view. The line
+  is **presentation-aware** (§8.5): family prose, standard outcome, or an expert roll
+  breakdown; victory/defeat lines follow the same dial.
 
 ### Where the attack numbers come from today
-- **Hero basic attack** (derived in `basicHeroAttack`):
-  `attackBonus = 3 + max(might, agility, intellect)`;
-  `damage = 1d8 + max(1, offense − 1)` where `offense` is that best attribute.
-  _(This is a stand‑in until characters carry real weapons/abilities — see §9.)_
+- **Hero basic attack** is the deep `StatValue` model, derived in
+  [apps/api/src/orchestrator/hero-attack.ts](apps/api/src/orchestrator/hero-attack.ts)
+  + equipped gear:
+  `attackBonus = [ Proficiency +3, abilityModifier(best of Mgt/Agi/Int), equipped weapon mods ]`;
+  `damage = equipped weapon damage  ??  1d8 + max(1, that ability modifier)`;
+  `defense = sheet defense + equipped armor mods`. Each contributes typed `Modifier`s,
+  so expert presentation can show the whole breakdown.
 - **Creature attack** — taken directly from the template's `attack { attackBonus, damage }`.
 
 ---
@@ -258,8 +270,17 @@ simulation, two audiences.
 
 Scaffolding for all of the above lives in `RulesProfile` (+ `FAMILY_RULES_PROFILE` /
 `STANDARD_RULES_PROFILE` presets) in
-[packages/shared-types/src/domain.ts](packages/shared-types/src/domain.ts). It is defined
-but **not yet wired** into `combat-service.ts` — see §9.
+[packages/shared-types/src/domain.ts](packages/shared-types/src/domain.ts). It is now
+**wired** into combat: `resolveRulesProfile(sessionId)` (env `EPICWEAVER_RULES_PROFILE=
+family|standard`, default standard) is threaded through `startCombat`/`attack`, and:
+- **Presentation** drives the combat-line + victory/defeat verbosity
+  (`formatAttackLine` / `formatOutcomeLine`), including the expert roll breakdown.
+- **Enemy scaling** (`hpMultiplier`, `damageMultiplier`, `toHitModifier`, `maxEnemies`,
+  optional `tier`) is applied to creatures only at spawn/attack.
+
+Still on the roadmap for the dials: `progression` (XP vs milestone surfacing) and
+`characterBuild` (guided vs manual creation) — see §9 and
+[character-system.md](character-system.md).
 
 ---
 
