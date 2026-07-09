@@ -284,6 +284,28 @@ export interface AbilityDef {
   description: string;
   /** Uses per scene/fight; undefined means unlimited. */
   uses?: number;
+  /**
+   * Optional flavor/grouping tag. Casters surface "spell" picks; martials
+   * surface "technique"/"talent". Purely for presentation — the engine treats
+   * every pickable option the same way.
+   */
+  kind?: "spell" | "technique" | "talent";
+}
+
+/**
+ * A "pick N from a list" choice offered during character creation (Step: spells /
+ * ability picks). An archetype's fixed `abilities` are always granted; each
+ * choice group lets the player (or the guided flow) select `pick` options from
+ * `options`. Content, not code — author groups in seed content.
+ */
+export interface AbilityChoiceGroup {
+  id: string;
+  /** Player-facing group name, e.g. "Starting Spells" or "Combat Techniques". */
+  label: string;
+  /** How many options must be chosen from this group. */
+  pick: number;
+  /** The menu to choose from (each option is a full ability). */
+  options: AbilityDef[];
 }
 
 export interface CreatureTemplate {
@@ -387,6 +409,12 @@ export interface Archetype {
   defense: number;
   movement: number;
   abilities: AbilityDef[];
+  /**
+   * Optional "pick N from a list" groups resolved during creation (spells for
+   * casters, techniques for martials). The final character's abilities are the
+   * fixed `abilities` plus the chosen options.
+   */
+  abilityChoices?: AbilityChoiceGroup[];
   /** Starting equipment; equipped items apply their modifiers in combat. */
   inventory?: InventoryItem[];
 }

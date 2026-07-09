@@ -10,6 +10,7 @@ export * from "./rng.js";
 export * from "./dice.js";
 export * from "./modifiers.js";
 export * from "./character-build.js";
+export * from "./ability-picks.js";
 export * from "./creature-tiers.js";
 export * from "./checks.js";
 export * from "./movement.js";

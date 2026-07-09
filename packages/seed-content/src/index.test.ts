@@ -42,6 +42,31 @@ describe("Ashes of the Old Watch seed content", () => {
     }
   });
 
+  it("gives every archetype a well-formed ability-pick group", () => {
+    for (const a of ashesArchetypes) {
+      expect(a.abilityChoices, `${a.key} has ability choices`).toBeDefined();
+      for (const group of a.abilityChoices ?? []) {
+        expect(group.label.length).toBeGreaterThan(0);
+        // Must be able to pick, and never more than the pool offers.
+        expect(group.pick).toBeGreaterThanOrEqual(1);
+        expect(group.options.length).toBeGreaterThan(group.pick);
+        // Option ids are unique within the group and don't collide with the
+        // archetype's fixed signature abilities.
+        const optionIds = group.options.map((o) => o.id);
+        expect(new Set(optionIds).size).toBe(optionIds.length);
+        const signatureIds = new Set(a.abilities.map((s) => s.id));
+        for (const opt of group.options) {
+          expect(signatureIds.has(opt.id)).toBe(false);
+          expect(opt.name.length).toBeGreaterThan(0);
+          expect(opt.description.length).toBeGreaterThan(0);
+        }
+      }
+    }
+    // Casters surface their picks as spells.
+    const ember = ashesArchetypes.find((a) => a.key === "ember_adept");
+    expect(ember?.abilityChoices?.[0]?.options.every((o) => o.kind === "spell")).toBe(true);
+  });
+
   it("defines the seven ancestries with valid, in-band adjustments", () => {
     const keys = ashesAncestries.map((a) => a.key);
     expect(keys).toEqual([

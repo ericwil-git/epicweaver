@@ -21,6 +21,36 @@
           "description": "Ignore partial cover; target becomes Staggered on hit."
         }
       ],
+      "abilityChoices": [
+        {
+          "id": "guardian_techniques",
+          "label": "Combat Techniques",
+          "pick": 1,
+          "options": [
+            {
+              "id": "bulwark",
+              "name": "Bulwark",
+              "slot": "reaction",
+              "kind": "technique",
+              "description": "Brace behind your shield: +3 Defense until your next turn."
+            },
+            {
+              "id": "challenging_shout",
+              "name": "Challenging Shout",
+              "slot": "minor",
+              "kind": "technique",
+              "description": "Taunt a foe; it has hindrance attacking anyone but you until its next turn."
+            },
+            {
+              "id": "steadfast",
+              "name": "Steadfast",
+              "slot": "reaction",
+              "kind": "technique",
+              "description": "When you would be knocked prone or pushed, you may stay put instead."
+            }
+          ]
+        }
+      ],
       "inventory": [
         {
           "id": "warded_blade",
@@ -63,6 +93,45 @@
           "uses": 3
         }
       ],
+      "abilityChoices": [
+        {
+          "id": "ember_spells",
+          "label": "Starting Spells",
+          "pick": 2,
+          "options": [
+            {
+              "id": "flame_ward",
+              "name": "Flame Ward",
+              "slot": "reaction",
+              "kind": "spell",
+              "description": "Wreathe an ally in embers: they resist the next fire or cold damage.",
+              "uses": 2
+            },
+            {
+              "id": "scorching_line",
+              "name": "Scorching Line",
+              "slot": "primary",
+              "kind": "spell",
+              "description": "A line of fire 4 tiles long; DT 13 Agility save or 1d6 fire.",
+              "uses": 3
+            },
+            {
+              "id": "ember_sight",
+              "name": "Ember Sight",
+              "slot": "minor",
+              "kind": "spell",
+              "description": "See heat through smoke and thin walls until the end of the scene."
+            },
+            {
+              "id": "kindle",
+              "name": "Kindle",
+              "slot": "minor",
+              "kind": "spell",
+              "description": "Light or snuff a small flame, or warm a freezing ally."
+            }
+          ]
+        }
+      ],
       "inventory": [
         {
           "id": "ember_focus",
@@ -102,6 +171,37 @@
           "name": "Precision Strike",
           "slot": "primary",
           "description": "Add +2d6 if attacking from Hidden or with Edge."
+        }
+      ],
+      "abilityChoices": [
+        {
+          "id": "scout_tricks",
+          "label": "Scout Tricks",
+          "pick": 1,
+          "options": [
+            {
+              "id": "smoke_pellet",
+              "name": "Smoke Pellet",
+              "slot": "minor",
+              "kind": "technique",
+              "description": "Drop a 2-tile smoke cloud that grants cover.",
+              "uses": 2
+            },
+            {
+              "id": "keen_eyes",
+              "name": "Keen Eyes",
+              "slot": "minor",
+              "kind": "technique",
+              "description": "Study a foe with an Insight check; learn one weakness."
+            },
+            {
+              "id": "roof_runner",
+              "name": "Roof Runner",
+              "slot": "movement",
+              "kind": "technique",
+              "description": "Ignore difficult terrain and climb at full speed this turn."
+            }
+          ]
         }
       ],
       "inventory": [
@@ -146,6 +246,45 @@
           "description": "Target makes DT 13 Might save or becomes Slowed; creates difficult terrain."
         }
       ],
+      "abilityChoices": [
+        {
+          "id": "warden_gifts",
+          "label": "Nature Gifts",
+          "pick": 2,
+          "options": [
+            {
+              "id": "soothing_word",
+              "name": "Soothing Word",
+              "slot": "minor",
+              "kind": "spell",
+              "description": "Calm a frightened ally; they shake off fear.",
+              "uses": 3
+            },
+            {
+              "id": "thorn_whip",
+              "name": "Thorn Whip",
+              "slot": "primary",
+              "kind": "spell",
+              "description": "Range 4; 1d6 and drag the target 1 tile toward you."
+            },
+            {
+              "id": "speak_with_beasts",
+              "name": "Speak with Beasts",
+              "slot": "minor",
+              "kind": "spell",
+              "description": "Converse with nearby animals until the end of the scene."
+            },
+            {
+              "id": "barkskin",
+              "name": "Barkskin",
+              "slot": "reaction",
+              "kind": "spell",
+              "description": "Grant an ally +2 Defense until your next turn.",
+              "uses": 3
+            }
+          ]
+        }
+      ],
       "inventory": [
         {
           "id": "wardens_stave",
@@ -185,6 +324,36 @@
           "name": "Twin Shot",
           "slot": "primary",
           "description": "Loose two arrows at one target, or one each at two adjacent foes."
+        }
+      ],
+      "abilityChoices": [
+        {
+          "id": "ranger_tricks",
+          "label": "Ranger Tricks",
+          "pick": 1,
+          "options": [
+            {
+              "id": "track",
+              "name": "Track",
+              "slot": "minor",
+              "kind": "technique",
+              "description": "Read a trail; learn what passed here and how long ago."
+            },
+            {
+              "id": "pinning_shot",
+              "name": "Pinning Shot",
+              "slot": "primary",
+              "kind": "technique",
+              "description": "A hit reduces the target's movement to 0 until its next turn."
+            },
+            {
+              "id": "beast_bond",
+              "name": "Beast Bond",
+              "slot": "minor",
+              "kind": "technique",
+              "description": "A loyal animal companion scouts ahead and distracts foes."
+            }
+          ]
         }
       ],
       "inventory": [
@@ -229,6 +398,44 @@
           "uses": 3
         }
       ],
+      "abilityChoices": [
+        {
+          "id": "frost_spells",
+          "label": "Starting Spells",
+          "pick": 2,
+          "options": [
+            {
+              "id": "frost_ward",
+              "name": "Frost Ward",
+              "slot": "reaction",
+              "kind": "spell",
+              "description": "Sheathe an ally in rime: they resist the next fire or cold damage.",
+              "uses": 2
+            },
+            {
+              "id": "ice_path",
+              "name": "Ice Path",
+              "slot": "minor",
+              "kind": "spell",
+              "description": "Freeze a 3-tile bridge across water or a gap for one scene."
+            },
+            {
+              "id": "chill_touch",
+              "name": "Chill Touch",
+              "slot": "primary",
+              "kind": "spell",
+              "description": "Range 4; 1d6 cold and the target cannot take reactions until its next turn."
+            },
+            {
+              "id": "frost_sight",
+              "name": "Frost Sight",
+              "slot": "minor",
+              "kind": "spell",
+              "description": "Sense living warmth through snow and fog until the end of the scene."
+            }
+          ]
+        }
+      ],
       "inventory": [
         {
           "id": "frost_focus",
@@ -268,6 +475,37 @@
           "name": "Cunning Action",
           "slot": "minor",
           "description": "Dash, Disengage, or Hide as a minor action."
+        }
+      ],
+      "abilityChoices": [
+        {
+          "id": "rogue_tricks",
+          "label": "Cunning Tricks",
+          "pick": 1,
+          "options": [
+            {
+              "id": "sleight_of_hand",
+              "name": "Sleight of Hand",
+              "slot": "minor",
+              "kind": "technique",
+              "description": "Palm, plant, or pick with uncanny ease (Agility)."
+            },
+            {
+              "id": "caltrops",
+              "name": "Caltrops",
+              "slot": "minor",
+              "kind": "technique",
+              "description": "Scatter caltrops in a 2-tile patch; difficult terrain that pricks.",
+              "uses": 2
+            },
+            {
+              "id": "feint",
+              "name": "Feint",
+              "slot": "minor",
+              "kind": "technique",
+              "description": "Fake out a foe; your next attack this turn has Edge."
+            }
+          ]
         }
       ],
       "inventory": [
