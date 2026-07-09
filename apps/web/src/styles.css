@@ -455,6 +455,29 @@ input {
 .grant-name em { opacity: 0.7; font-style: normal; font-size: 0.8rem; }
 .grant-actions { display: flex; gap: 0.4rem; }
 .grant-actions button { font-size: 0.82rem; padding: 0.3rem 0.6rem; }
+
+/* Table-side level-up reveal + party level badge. */
+.levelup-banner {
+  margin: 0.5rem auto 0;
+  padding: 0.6rem 1.2rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #2a1e0e;
+  background: linear-gradient(90deg, #f4d06a, #e8a04c);
+  box-shadow: 0 4px 22px rgba(232, 160, 76, 0.5);
+  animation: levelup-pop 0.4s ease;
+}
+.party-list .lvl {
+  margin-left: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent);
+  opacity: 0.85;
+}
 .abilities, .ptt, .whispers, .notifications, .dice {
   background: var(--panel);
   border-radius: 12px;

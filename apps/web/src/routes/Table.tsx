@@ -40,6 +40,7 @@ export function TableRoute() {
   const recap = useClientState((s) => s.recap);
   const combat = useClientState((s) => s.combat);
   const combatLog = useClientState((s) => s.combatLog);
+  const levelUp = useClientState((s) => s.levelUp);
   const [recapBusy, setRecapBusy] = useState(false);
   const [beginBusy, setBeginBusy] = useState(false);
   const [combatBusy, setCombatBusy] = useState(false);
@@ -130,6 +131,16 @@ export function TableRoute() {
     }
   }, [combatLog, muted, sessionId]);
 
+  // A level-up reveal shines for a few seconds, then clears itself.
+  const leveledName = levelUp
+    ? characters.find((c) => c.id === levelUp.characterId)?.name ?? "A hero"
+    : null;
+  useEffect(() => {
+    if (!levelUp) return;
+    const t = setTimeout(() => store.clearLevelUp(), 6000);
+    return () => clearTimeout(t);
+  }, [levelUp]);
+
   return (
     <main className="screen table">
       <header className="table-header">
@@ -151,6 +162,16 @@ export function TableRoute() {
           </button>
         </div>
       </header>
+
+      {levelUp && (
+        <div className="levelup-banner" role="status" aria-live="polite">
+          <span className="levelup-star">⭐</span>
+          <span>
+            {leveledName} reaches <strong>Level {levelUp.toLevel}</strong>
+            {levelUp.hpGain > 0 ? ` · +${levelUp.hpGain} HP` : ""}
+          </span>
+        </div>
+      )}
 
       <div className="table-body">
         <section className="map-panel">
@@ -212,6 +233,7 @@ export function TableRoute() {
                   />{" "}
                   <strong>{c.name}</strong>{" "}
                   <span className="archetype">{c.archetype}</span>
+                  <span className="lvl">Lv {c.level}</span>
                   <span className="hp">
                     {c.currentHp}/{c.maxHp} HP
                   </span>

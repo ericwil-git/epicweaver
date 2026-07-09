@@ -27,8 +27,9 @@ import {
   getSession,
   updateCharacterProgression,
 } from "../persistence/sessions.js";
+import { getActiveHub } from "../realtime/active-hub.js";
 import { resolveRulesProfile } from "./rules-profile.js";
-import { SessionError } from "./session-service.js";
+import { buildSnapshot, SessionError } from "./session-service.js";
 
 interface ProgressionInput {
   sessionId: string;
@@ -44,6 +45,47 @@ interface ApplyArgs {
   toLevel: number;
   leveledUp: boolean;
   levelsGained: number;
+}
+
+/**
+ * Push a progression result to connected devices: a fresh snapshot so every
+ * sheet reflects the new XP/level/HP, plus a level-up reveal on a level-up.
+ * A no-op when no realtime hub is attached (e.g. unit tests).
+ */
+async function broadcastProgression(
+  sessionId: string,
+  result: CharacterProgressionResponse,
+): Promise<void> {
+  const hub = getActiveHub();
+  if (!hub) return;
+  const snapshot = await buildSnapshot(sessionId);
+  const ts = new Date().toISOString();
+  const stateEvent = {
+    type: "session.state" as const,
+    sessionId,
+    seq: -1,
+    ts,
+    payload: { snapshot: snapshot as unknown as Record<string, unknown> },
+  };
+  hub.broadcastToSession(sessionId, stateEvent);
+  hub.broadcastToCentral(sessionId, stateEvent);
+  if (result.leveledUp) {
+    const levelEvent = {
+      type: "character.leveled" as const,
+      sessionId,
+      seq: -1,
+      ts,
+      payload: {
+        characterId: result.character.id,
+        fromLevel: result.fromLevel,
+        toLevel: result.toLevel,
+        levelsGained: result.levelsGained,
+        hpGain: result.hpGain,
+      },
+    };
+    hub.broadcastToSession(sessionId, levelEvent);
+    hub.broadcastToCentral(sessionId, levelEvent);
+  }
 }
 
 /**
@@ -84,7 +126,7 @@ async function applyProgression(
     return next;
   });
 
-  return {
+  const response: CharacterProgressionResponse = {
     character: updated,
     fromLevel: args.fromLevel,
     toLevel: args.toLevel,
@@ -93,6 +135,8 @@ async function applyProgression(
     hpGain,
     progress: levelProgress(args.experience),
   };
+  await broadcastProgression(args.sessionId, response);
+  return response;
 }
 
 async function loadForProgression(input: ProgressionInput) {

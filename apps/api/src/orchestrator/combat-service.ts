@@ -65,9 +65,13 @@ import {
 import { heroAttackBonus, heroDamageExpr } from "./hero-attack.js";
 import { resolveRulesProfile } from "./rules-profile.js";
 import { SessionError } from "./session-service.js";
+import { awardExperience } from "./character-progression-service.js";
 
 /** Fallback enemy cap when a profile omits one. */
 const MAX_ENEMIES = 3;
+
+/** XP granted to each hero per foe defeated when an encounter is won. */
+const VICTORY_XP_PER_FOE = 50;
 
 /** Shared RNG for initiative and attack rolls. */
 const rng = new CryptoRng();
@@ -139,6 +143,29 @@ const livingHeroes = (roster: Map<string, Combatant>) =>
   [...roster.values()].filter((c) => c.kind === "character" && !c.defeated);
 const livingCreatures = (roster: Map<string, Combatant>) =>
   [...roster.values()].filter((c) => c.kind === "creature" && !c.defeated);
+
+/**
+ * Reward the party for winning an encounter: every hero who was in the fight
+ * earns XP scaled by the number of foes. Whether that levels them up is the
+ * progression dial's call (handled by the progression service, which also
+ * broadcasts sheet updates + level-up reveals). Best-effort: a failed grant
+ * never blocks the victory.
+ */
+async function awardVictoryXp(
+  sessionId: string,
+  roster: Map<string, Combatant>,
+): Promise<void> {
+  const foes = [...roster.values()].filter((c) => c.kind === "creature").length;
+  const amount = Math.max(1, foes) * VICTORY_XP_PER_FOE;
+  const heroes = [...roster.values()].filter((c) => c.kind === "character");
+  for (const hero of heroes) {
+    try {
+      await awardExperience({ sessionId, characterId: hero.id, amount });
+    } catch {
+      /* a single failed grant shouldn't undo the win */
+    }
+  }
+}
 
 /**
  * Build the client-facing combat view by resolving each turn-order entry to a
@@ -513,10 +540,14 @@ export async function attack(
 
   const combat =
     livingCreatures(roster).length === 0
-      ? await endCombat(
-          sessionId,
-          formatOutcomeLine(profile.presentation, "victory"),
-        )
+      ? await (async () => {
+          const view = await endCombat(
+            sessionId,
+            formatOutcomeLine(profile.presentation, "victory"),
+          );
+          await awardVictoryXp(sessionId, roster);
+          return view;
+        })()
       : await resolveTurnsUntilHero(sessionId, attackerId, state.round, profile);
   return { combat, outcome };
 }
