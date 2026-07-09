@@ -46,7 +46,7 @@ d("Human-DM review", () => {
     sessionId = session.id;
     const join = await joinSession({ roomCode: session.roomCode, nickname: "Thorn", deviceType: "iphone" });
     participantId = join.participant.id;
-    await selectCharacter({ sessionId, participantId, archetypeKey: "bladebound_guardian", name: "Thorn" });
+    await selectCharacter({ sessionId, participantId, archetypeKey: "guardian", name: "Thorn" });
     await transitionPhase(sessionId, "scene_intro");
     await transitionPhase(sessionId, "exploration_turn");
   });

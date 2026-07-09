@@ -22,8 +22,18 @@ describe("Ashes of the Old Watch seed content", () => {
     expect(ashesAdventure.spine.length).toBeGreaterThanOrEqual(9);
   });
 
-  it("defines four starter archetypes with valid stats", () => {
-    expect(ashesArchetypes).toHaveLength(4);
+  it("defines seven starter archetypes with valid stats", () => {
+    expect(ashesArchetypes).toHaveLength(7);
+    const keys = ashesArchetypes.map((a) => a.key);
+    expect(keys).toEqual([
+      "guardian",
+      "ember_adept",
+      "shadow_scout",
+      "warden",
+      "ranger",
+      "frost_adept",
+      "rogue",
+    ]);
     for (const a of ashesArchetypes) {
       expect(a.maxHp).toBeGreaterThan(0);
       expect(a.defense).toBeGreaterThan(0);

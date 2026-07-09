@@ -45,7 +45,7 @@ d("Character recruitment — campaign-scoped reuse", () => {
     const hero = await selectCharacter({
       sessionId: s1.id,
       participantId: join1.participant.id,
-      archetypeKey: "bladebound_guardian",
+      archetypeKey: "guardian",
       name: "Thorn the Bold",
     });
 

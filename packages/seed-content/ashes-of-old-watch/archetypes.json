@@ -1,8 +1,8 @@
 {
   "archetypes": [
     {
-      "key": "bladebound_guardian",
-      "name": "Bladebound Guardian",
+      "key": "guardian",
+      "name": "Guardian",
       "attributes": { "might": 16, "agility": 12, "endurance": 16, "intellect": 10, "insight": 12, "presence": 12 },
       "maxHp": 30,
       "defense": 16,
@@ -125,8 +125,8 @@
       ]
     },
     {
-      "key": "wildsong_warden",
-      "name": "Wildsong Warden",
+      "key": "warden",
+      "name": "Warden",
       "attributes": { "might": 12, "agility": 14, "endurance": 14, "intellect": 12, "insight": 16, "presence": 14 },
       "maxHp": 24,
       "defense": 13,
@@ -163,6 +163,130 @@
           "equipped": true,
           "description": "Bark and briar woven into armor.",
           "defenseModifiers": [{ "source": "Woven Bark Vest", "type": "item", "value": 1 }]
+        }
+      ]
+    },
+    {
+      "key": "ranger",
+      "name": "Ranger",
+      "attributes": { "might": 12, "agility": 16, "endurance": 14, "intellect": 10, "insight": 14, "presence": 10 },
+      "maxHp": 24,
+      "defense": 13,
+      "movement": 6,
+      "abilities": [
+        {
+          "id": "hunters_mark",
+          "name": "Hunter's Mark",
+          "slot": "minor",
+          "description": "Mark a foe; your attacks against it deal +1d6 and you always know where it is."
+        },
+        {
+          "id": "twin_shot",
+          "name": "Twin Shot",
+          "slot": "primary",
+          "description": "Loose two arrows at one target, or one each at two adjacent foes."
+        }
+      ],
+      "inventory": [
+        {
+          "id": "longbow",
+          "name": "Yew Longbow",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A tall bow of seasoned yew, range 12.",
+          "attackModifiers": [{ "source": "Yew Longbow", "type": "item", "value": 1 }],
+          "damage": "1d8+2"
+        },
+        {
+          "id": "rangers_leathers",
+          "name": "Ranger's Leathers",
+          "quantity": 1,
+          "equipped": true,
+          "description": "Weatherworn greens that fade into the treeline.",
+          "defenseModifiers": [{ "source": "Ranger's Leathers", "type": "item", "value": 1 }]
+        }
+      ]
+    },
+    {
+      "key": "frost_adept",
+      "name": "Frost Adept",
+      "attributes": { "might": 10, "agility": 12, "endurance": 12, "intellect": 18, "insight": 12, "presence": 12 },
+      "maxHp": 20,
+      "defense": 12,
+      "movement": 5,
+      "abilities": [
+        {
+          "id": "frost_bolt",
+          "name": "Frost Bolt",
+          "slot": "primary",
+          "description": "+6 attack, range 8, 1d8+4 cold; a hit reduces the target's movement by 2 until its next turn."
+        },
+        {
+          "id": "rime_nova",
+          "name": "Rime Nova",
+          "slot": "primary",
+          "description": "2-tile radius; DT 14 Endurance save or 2d6 cold and Slowed, half and no slow on save.",
+          "uses": 3
+        }
+      ],
+      "inventory": [
+        {
+          "id": "frost_focus",
+          "name": "Rime Focus",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A shard of everfrost that never melts in the hand.",
+          "attackModifiers": [{ "source": "Rime Focus", "type": "item", "value": 1 }],
+          "damage": "1d8+2"
+        },
+        {
+          "id": "rimeweave_robes",
+          "name": "Rimeweave Robes",
+          "quantity": 1,
+          "equipped": true,
+          "description": "Frost-threaded robes cool to the touch.",
+          "defenseModifiers": [{ "source": "Rimeweave Robes", "type": "item", "value": 1 }]
+        }
+      ]
+    },
+    {
+      "key": "rogue",
+      "name": "Rogue",
+      "attributes": { "might": 10, "agility": 18, "endurance": 12, "intellect": 12, "insight": 14, "presence": 12 },
+      "maxHp": 20,
+      "defense": 14,
+      "movement": 6,
+      "abilities": [
+        {
+          "id": "backstab",
+          "name": "Backstab",
+          "slot": "primary",
+          "description": "Add +2d6 when an ally is adjacent to your target, or when you strike from Hidden."
+        },
+        {
+          "id": "cunning_action",
+          "name": "Cunning Action",
+          "slot": "minor",
+          "description": "Dash, Disengage, or Hide as a minor action."
+        }
+      ],
+      "inventory": [
+        {
+          "id": "rondel_dagger",
+          "name": "Rondel Dagger",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A needle-pointed blade made for finding gaps in armor.",
+          "attackModifiers": [{ "source": "Rondel Dagger", "type": "item", "value": 1 }],
+          "damage": "1d6+2"
+        },
+        {
+          "id": "padded_silks",
+          "name": "Padded Silks",
+          "quantity": 1,
+          "equipped": true,
+          "description": "Quiet, supple layers that turn a glancing cut.",
+          "defenseModifiers": [{ "source": "Padded Silks", "type": "item", "value": 1 }]
         }
       ]
     }

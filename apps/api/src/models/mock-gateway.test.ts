@@ -10,7 +10,7 @@ const packet: RuntimeDMPacket = {
   sessionPhase: "exploration_turn",
   activeActorId: "char_thorn",
   playerCharacters: [
-    { id: "char_thorn", name: "Thorn", archetype: "Bladebound Guardian", currentHp: 30, defense: 16, position: null, conditions: [] },
+    { id: "char_thorn", name: "Thorn", archetype: "Guardian", currentHp: 30, defense: 16, position: null, conditions: [] },
     { id: "char_mira", name: "Mira", archetype: "Ember Adept", currentHp: 20, defense: 12, position: null, conditions: [] },
   ],
   activeNPCs: [],

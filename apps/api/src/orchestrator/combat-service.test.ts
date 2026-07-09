@@ -50,7 +50,7 @@ d("Combat — initiative, turns, and attacks", () => {
     await selectCharacter({
       sessionId: session.id,
       participantId: join1.participant.id,
-      archetypeKey: "bladebound_guardian",
+      archetypeKey: "guardian",
       name: "Thorn",
     });
     await selectCharacter({

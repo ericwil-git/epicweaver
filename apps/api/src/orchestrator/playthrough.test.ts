@@ -59,7 +59,7 @@ d("Ashes of the Old Watch — full playthrough", () => {
     const thorn = await selectCharacter({
       sessionId: session.id,
       participantId: join1.participant.id,
-      archetypeKey: "bladebound_guardian",
+      archetypeKey: "guardian",
       name: "Thorn",
     });
     const mira = await selectCharacter({

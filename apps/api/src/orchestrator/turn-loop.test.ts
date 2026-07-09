@@ -38,7 +38,7 @@ d("AI text loop", () => {
     await selectCharacter({
       sessionId,
       participantId,
-      archetypeKey: "bladebound_guardian",
+      archetypeKey: "guardian",
       name: "Thorn",
     });
     // Advance into an exploration turn where utterances are legal.
