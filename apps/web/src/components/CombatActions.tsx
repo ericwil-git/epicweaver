@@ -63,6 +63,10 @@ function effectSub(a: AbilityDef): string {
   if (e.kind === "heal") {
     return e.target === "ally" ? `Heal ally ${e.amount ?? ""}`.trim() : `Heal ${e.amount ?? ""}`.trim();
   }
+  if (e.kind === "buff") {
+    const rounds = e.durationRounds ? ` · ${e.durationRounds} rounds` : "";
+    return `Ward: ${e.condition ?? "guarded"}${rounds}`;
+  }
   const bonus = e.toHitBonus ? ` · +${e.toHitBonus} hit` : "";
   return `${e.amount ?? "Attack"}${bonus}`;
 }
@@ -81,6 +85,10 @@ function abilityActions(me: Character, spells: boolean): UsableAction[] {
 }
 
 function resultText(o: CombatActionOutcome): string {
+  if (o.kind === "buff") {
+    const self = o.targetName === o.actorName;
+    return `🛡 ${o.actionName} — ${self ? "you are" : `${o.targetName} is`} ${o.condition ?? "warded"}.`;
+  }
   if (o.kind === "heal") {
     if (!o.healed) return `${o.actionName} on ${o.targetName} — already at full health.`;
     return `✨ ${o.actionName} restores ${o.healed} HP to ${o.targetName}.`;

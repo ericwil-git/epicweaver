@@ -76,6 +76,12 @@ const guardian = {
       amount: "1d10+4",
       toHitBonus: 1,
     }),
+    ability("guardians_vow", "Guardian's Vow", {
+      kind: "buff",
+      target: "ally",
+      condition: "guarded",
+      durationRounds: 2,
+    }),
   ],
   inventory: [
     weapon("warded_blade", "Warded Blade", "primary", "melee", "1d10+2"),
@@ -160,6 +166,35 @@ describe("parseCombatCommand", () => {
     });
   });
 
+  it("a guard verb applies a buff to the caster by default", () => {
+    expect(parseCombatCommand("guard myself", guardian, PARTY)).toEqual({
+      type: "action",
+      kind: "ability",
+      ref: "guardians_vow",
+      targetId: "bran",
+    });
+  });
+
+  it("a guard verb can protect a named ally", () => {
+    expect(parseCombatCommand("protect Wynn", guardian, PARTY)).toEqual({
+      type: "action",
+      kind: "ability",
+      ref: "guardians_vow",
+      targetId: "wynn",
+    });
+  });
+
+  it("a named buff ability targets the named ally", () => {
+    expect(
+      parseCombatCommand("use Guardian's Vow on Wynn", guardian, PARTY),
+    ).toEqual({
+      type: "action",
+      kind: "ability",
+      ref: "guardians_vow",
+      targetId: "wynn",
+    });
+  });
+
   it("returns none for a non-combat utterance", () => {
     expect(parseCombatCommand("I search the room for traps", ranger, FOES)).toEqual({
       type: "none",
@@ -184,7 +219,8 @@ import {
   transitionPhase,
 } from "./session-service.js";
 import { startCombat, resolveCombatCommand } from "./combat-service.js";
-import { closePool } from "../persistence/db.js";
+import { closePool, withTransaction } from "../persistence/db.js";
+import { updateCharacterInstanceHp } from "../persistence/combat.js";
 
 const HAS_DB = Boolean(process.env.DATABASE_URL);
 const d = HAS_DB ? describe : describe.skip;
@@ -202,7 +238,7 @@ async function setupFight(archetypeKey: string, nick: string) {
     nickname: nick,
     deviceType: "iphone",
   });
-  await selectCharacter({
+  const character = await selectCharacter({
     sessionId: session.id,
     participantId: join.participant.id,
     archetypeKey,
@@ -210,6 +246,11 @@ async function setupFight(archetypeKey: string, nick: string) {
   });
   await transitionPhase(session.id, "scene_intro");
   await transitionPhase(session.id, "exploration_turn");
+  // Combat is lethal to a lone hero; buffer their HP so the fight opens on
+  // their turn deterministically (not a defeat during the opening foe actions).
+  await withTransaction((client) =>
+    updateCharacterInstanceHp(client, session.id, character.id, 500, false),
+  );
   const view = await startCombat(session.id);
   const foe = view.order.find((a) => a.kind === "creature" && !a.defeated)!;
   return { sessionId: session.id, participantId: join.participant.id, foe };

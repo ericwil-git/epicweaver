@@ -45,6 +45,7 @@ const MELEE_VERBS = [
 ];
 const ATTACK_VERBS = ["attack", "hit", "strike", "engage", "fight"];
 const HEAL_VERBS = ["heal", "mend", "cure", "bandage", "restore", "patch"];
+const GUARD_VERBS = ["guard", "protect", "ward", "shield", "defend", "brace", "cover"];
 
 const isWeapon = (i: InventoryItem): boolean =>
   Boolean(i.equipped) && (Boolean(i.weaponSlot) || Boolean(i.damage));
@@ -142,6 +143,11 @@ export function parseCombatCommand(
       const heal = abilities.find((a) => a.effect!.kind === "heal");
       if (heal) {
         chosen = { kind: "ability", ref: heal.id, targetMode: heal.effect!.target };
+      }
+    } else if (GUARD_VERBS.some(has)) {
+      const buff = abilities.find((a) => a.effect!.kind === "buff");
+      if (buff) {
+        chosen = { kind: "ability", ref: buff.id, targetMode: buff.effect!.target };
       }
     }
   }

@@ -11,6 +11,7 @@ import type {
   Character,
   CharacterDraft,
   CharacterDraftStatus,
+  ConditionName,
   LevelProgress,
   ParticipantSession,
   PresentationMode,
@@ -222,13 +223,15 @@ export interface UseActionRequest {
 export interface CombatActionOutcome {
   actorName: string;
   actionName: string;
-  kind: "attack" | "heal";
+  kind: "attack" | "heal" | "buff";
   targetName: string;
   hit?: boolean;
   critical?: boolean;
   damage?: number;
   targetDefeated?: boolean;
   healed?: number;
+  /** For buff actions: the condition granted (e.g. "guarded"). */
+  condition?: ConditionName;
 }
 
 export interface UseActionResponse {

@@ -12,11 +12,13 @@
  */
 
 import type {
+  ActiveCondition,
   AttackOutcome,
   AttackResult,
   CombatActionOutcome,
   CombatActorView,
   CombatView,
+  ConditionName,
   RulesProfile,
   SessionPhase,
   StatValue,
@@ -28,11 +30,14 @@ import {
   CryptoRng,
   abilityModifier,
   advanceTurn as advanceTurnOrder,
+  applyCondition,
+  conditionDefenseBonus,
   creatureStatsForTier,
   resolveAttack,
   resolveStat,
   rollDamage,
   rollInitiative,
+  tickEndOfTurn,
   toModifiers,
   type InitiativeActor,
 } from "@epicweaver/rules-engine";
@@ -56,12 +61,19 @@ import {
   spawnCreatureInstance,
   startCombatState,
   updateActiveTurn,
+  updateCharacterInstanceConditions,
   updateCharacterInstanceHp,
   updateCreatureHp,
 } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
-import { formatAttackLine, formatHealLine, formatOutcomeLine } from "./combat-format.js";
+import {
+  formatAttackLine,
+  formatBuffLine,
+  formatConditionFadeLine,
+  formatHealLine,
+  formatOutcomeLine,
+} from "./combat-format.js";
 import {
   equippedAttackModifiers,
   equippedDefenseModifiers,
@@ -107,6 +119,8 @@ interface Combatant {
   attackBonus: StatValue;
   damageExpr: string;
   defeated: boolean;
+  /** Active status effects (buffs/debuffs); creatures carry none for now. */
+  conditions: ActiveCondition[];
 }
 
 async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
@@ -131,16 +145,19 @@ async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
     const inst = instByCharacter.get(c.id);
     const currentHp = inst?.currentHp ?? c.currentHp;
     const maxHp = inst?.maxHp ?? c.maxHp;
+    const conditions = inst?.conditions ?? [];
     roster.set(c.id, {
       id: c.id,
       kind: "character",
       name: c.name,
       currentHp,
       maxHp,
-      defense,
+      // Active buffs (e.g. "guarded") fold into defense while they last.
+      defense: defense + conditionDefenseBonus(conditions),
       attackBonus,
       damageExpr: equippedWeaponDamage(c.inventory) ?? heroDamageExpr(c.attributes),
       defeated: inst?.defeated ?? currentHp <= 0,
+      conditions,
     });
   }
   for (const cr of creatures) {
@@ -154,6 +171,7 @@ async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
       attackBonus: cr.attackBonus,
       damageExpr: cr.damageExpr,
       defeated: cr.defeated,
+      conditions: [],
     });
   }
   return roster;
@@ -421,7 +439,26 @@ async function resolveTurnsUntilHero(
       continue;
     }
 
-    // Living hero — their turn begins.
+    // Living hero — their turn begins. First tick down any active buffs/debuffs
+    // and announce the ones that have run out.
+    if (actor.conditions.length > 0) {
+      const tick = tickEndOfTurn(actor.conditions);
+      await withTransaction((client) =>
+        updateCharacterInstanceConditions(
+          client,
+          sessionId,
+          current!,
+          tick.conditions,
+        ),
+      );
+      for (const expired of tick.expired) {
+        broadcastLine(
+          sessionId,
+          formatConditionFadeLine(profile.presentation, actor.name, expired),
+        );
+      }
+    }
+
     await withTransaction(async (client) => {
       await updateActiveTurn(client, sessionId, current!, currentRound);
       await appendEvent(client, sessionId, "turn.advanced", {
@@ -610,11 +647,14 @@ export async function useAction(input: {
 
   // ---- Resolve which action this is (weapon / ability) into a common shape ----
   let label: string | undefined; // undefined = the plain default weapon
-  let effectKind: "attack" | "heal" = "attack";
+  let effectKind: "attack" | "heal" | "buff" = "attack";
   let attackBonus: StatValue = attacker.attackBonus;
   let damageExpr = attacker.damageExpr;
   let healExpr = "1d6";
   let healTargetMode: "ally" | "self" = "self";
+  let buffCondition: ConditionName | undefined;
+  let buffDuration: number | null = null;
+  let buffTargetMode: "ally" | "self" = "self";
 
   if (input.kind === "weapon") {
     if (input.ref) {
@@ -650,9 +690,14 @@ export async function useAction(input: {
             ]
           : attacker.attackBonus;
       damageExpr = ability.effect.amount ?? attacker.damageExpr;
-    } else {
+    } else if (effectKind === "heal") {
       healExpr = ability.effect.amount ?? "1d6";
       healTargetMode = ability.effect.target === "ally" ? "ally" : "self";
+    } else {
+      // buff
+      buffCondition = ability.effect.condition;
+      buffDuration = ability.effect.durationRounds ?? null;
+      buffTargetMode = ability.effect.target === "ally" ? "ally" : "self";
     }
   }
 
@@ -708,6 +753,68 @@ export async function useAction(input: {
       kind: "heal",
       targetName: healTarget.name,
       healed,
+    };
+    const combat = await resolveTurnsUntilHero(
+      sessionId,
+      attackerId,
+      state.round,
+      profile,
+    );
+    return { combat, outcome };
+  }
+
+  // ---- Apply a buff / ward to an ally (or self) ----
+  if (effectKind === "buff") {
+    if (!buffCondition) {
+      throw new SessionError(`${label ?? "That ability"} has no ward to grant`, 400);
+    }
+    const buffTarget =
+      buffTargetMode === "ally" && input.targetId
+        ? roster.get(input.targetId)
+        : attacker;
+    if (!buffTarget || buffTarget.kind !== "character") {
+      throw new SessionError("Invalid buff target", 409);
+    }
+    const nextConditions = applyCondition(
+      buffTarget.conditions,
+      buffCondition,
+      buffDuration,
+      attackerId,
+    );
+    await withTransaction(async (client) => {
+      await updateCharacterInstanceConditions(
+        client,
+        sessionId,
+        buffTarget.id,
+        nextConditions,
+      );
+      await appendEvent(client, sessionId, "action.resolved", {
+        attackerId,
+        targetId: buffTarget.id,
+        action: label,
+        kind: "buff",
+        condition: buffCondition,
+      });
+    });
+    buffTarget.conditions = nextConditions;
+    broadcastLine(
+      sessionId,
+      formatBuffLine(
+        profile.presentation,
+        attacker.name,
+        label ?? "a ward",
+        buffCondition,
+        buffTarget.name,
+      ),
+    );
+    const view = await buildCombatView(sessionId);
+    if (view) broadcastCombat(sessionId, view);
+    const outcome: CombatActionOutcome = {
+      actorName: attacker.name,
+      actionName: label ?? "Ward",
+      kind: "buff",
+      targetName: buffTarget.name,
+      condition: buffCondition,
     };
     const combat = await resolveTurnsUntilHero(
       sessionId,

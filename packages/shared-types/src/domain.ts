@@ -338,7 +338,7 @@ export interface AbilityDef {
 
 /** The combat effect of a usable ability/spell (see {@link AbilityDef.effect}). */
 export interface AbilityEffect {
-  kind: "attack" | "heal";
+  kind: "attack" | "heal" | "buff";
   /**
    * Who it targets: an enemy (attack), a friendly party member incl. self
    * ("ally"), or strictly the caster ("self", e.g. a self-only buff).
@@ -348,6 +348,10 @@ export interface AbilityEffect {
   amount?: string;
   /** Bonus to the attack roll for attack effects (e.g. Precision Strike +2). */
   toHitBonus?: number;
+  /** For buff effects: the condition granted to the target (e.g. "guarded"). */
+  condition?: ConditionName;
+  /** For buff effects: how many rounds the condition lasts (null = until cleared). */
+  durationRounds?: number;
 }
 
 /**

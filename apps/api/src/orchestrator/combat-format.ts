@@ -9,6 +9,7 @@
 
 import type {
   AttackResult,
+  ConditionName,
   Modifier,
   PresentationMode,
 } from "@epicweaver/shared-types";
@@ -102,6 +103,55 @@ export function formatHealLine(
     default:
       return `${actorName} uses ${action}${onTarget}, restoring ${healed} HP.`;
   }
+}
+
+/** Human label + short mechanical detail for a condition. */
+const CONDITION_INFO: Record<ConditionName, { label: string; detail: string }> = {
+  guarded: { label: "guarded", detail: "defense +2" },
+  staggered: { label: "staggered", detail: "-2 to rolls" },
+  slowed: { label: "slowed", detail: "reduced movement" },
+  weakened: { label: "weakened", detail: "weaker strikes" },
+  bleeding: { label: "bleeding", detail: "damage each turn" },
+  frightened: { label: "frightened", detail: "shaken" },
+  prone: { label: "prone", detail: "knocked down" },
+  hidden: { label: "hidden", detail: "unseen" },
+};
+
+/** Format the line for a buff/ward being applied to a target. */
+export function formatBuffLine(
+  mode: PresentationMode,
+  actorName: string,
+  action: string,
+  condition: ConditionName,
+  targetName?: string,
+): string {
+  const info = CONDITION_INFO[condition];
+  const self = !targetName || targetName === actorName;
+  const who = self ? "" : ` ${targetName}`;
+  switch (mode) {
+    case "family":
+      return self
+        ? `${actorName} uses ${action} and stands ready!`
+        : `${actorName} uses ${action} to shield${who}!`;
+    case "expert":
+      return `${actorName} uses ${action}${self ? "" : ` on${who}`}: grants ${info.label} (${info.detail}).`;
+    default:
+      return self
+        ? `${actorName} uses ${action}, becoming ${info.label}.`
+        : `${actorName} uses ${action}, granting${who} the ${info.label} ward.`;
+  }
+}
+
+/** Format the line for a condition fading from an actor. */
+export function formatConditionFadeLine(
+  mode: PresentationMode,
+  actorName: string,
+  condition: ConditionName,
+): string {
+  const info = CONDITION_INFO[condition];
+  return mode === "family"
+    ? `${actorName} is no longer ${info.label}.`
+    : `The ${info.label} effect fades from ${actorName}.`;
 }
 
 /**

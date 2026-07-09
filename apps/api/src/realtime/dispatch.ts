@@ -347,6 +347,12 @@ async function handleUtterance(
 
 /** A short, second-person confirmation of a resolved combat action for the actor. */
 function combatActionFeedback(outcome: CombatActionOutcome): string {
+  if (outcome.kind === "buff") {
+    const self = outcome.targetName === outcome.actorName;
+    return self
+      ? `🛡 ${outcome.actionName}: you are ${outcome.condition ?? "warded"}.`
+      : `🛡 ${outcome.actionName}: ${outcome.targetName} is ${outcome.condition ?? "warded"}.`;
+  }
   if (outcome.kind === "heal") {
     if (!outcome.healed)
       return `${outcome.actionName}: ${outcome.targetName} is already at full health.`;

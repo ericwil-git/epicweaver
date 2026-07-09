@@ -4,7 +4,7 @@
  */
 
 import type { PoolClient } from "pg";
-import type { TurnOrderEntry, Uuid } from "@epicweaver/shared-types";
+import type { ActiveCondition, TurnOrderEntry, Uuid } from "@epicweaver/shared-types";
 import { query, queryOne } from "./db.js";
 
 // ---------------------------------------------------------------------------
@@ -238,6 +238,7 @@ export interface CharacterInstanceRecord {
   currentHp: number;
   maxHp: number;
   defeated: boolean;
+  conditions: ActiveCondition[];
 }
 
 /**
@@ -272,8 +273,9 @@ export async function listCharacterInstances(
     current_hp: number;
     max_hp: number;
     defeated: boolean;
+    conditions: ActiveCondition[] | null;
   }>(
-    `select character_id, current_hp, max_hp, defeated
+    `select character_id, current_hp, max_hp, defeated, conditions
        from character_instance
       where session_id = $1`,
     [sessionId],
@@ -283,6 +285,7 @@ export async function listCharacterInstances(
     currentHp: r.current_hp,
     maxHp: r.max_hp,
     defeated: r.defeated,
+    conditions: r.conditions ?? [],
   }));
 }
 
@@ -298,5 +301,19 @@ export async function updateCharacterInstanceHp(
     `update character_instance set current_hp = $3, defeated = $4
       where session_id = $1 and character_id = $2`,
     [sessionId, characterId, currentHp, defeated],
+  );
+}
+
+/** Persist the active-condition list on a character's per-session instance. */
+export async function updateCharacterInstanceConditions(
+  client: PoolClient,
+  sessionId: string,
+  characterId: string,
+  conditions: ActiveCondition[],
+): Promise<void> {
+  await client.query(
+    `update character_instance set conditions = $3::jsonb
+      where session_id = $1 and character_id = $2`,
+    [sessionId, characterId, JSON.stringify(conditions)],
   );
 }

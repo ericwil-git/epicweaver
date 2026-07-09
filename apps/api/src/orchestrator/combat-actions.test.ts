@@ -48,6 +48,12 @@ async function freshFight(archetypeKey: string, nick: string) {
   });
   await transitionPhase(session.id, "scene_intro");
   await transitionPhase(session.id, "exploration_turn");
+  // Combat is lethal to a lone hero; buffer their HP so the fight
+  // deterministically opens on their turn rather than a defeat during the
+  // opening foe actions.
+  await withTransaction((client) =>
+    updateCharacterInstanceHp(client, session.id, character.id, 500, false),
+  );
   const view = await startCombat(session.id);
   const foe = view.order.find((a) => a.kind === "creature" && !a.defeated);
   return { sessionId: session.id, characterId: character.id, foeId: foe?.actorId };
@@ -115,16 +121,37 @@ d("Combat actions — weapons & abilities", () => {
   });
 
   it("rejects an ability with no combat effect", async () => {
-    const { sessionId, characterId, foeId } = await freshFight("guardian", "Eda");
+    // Snaring Vines is authored without an `effect`, so it isn't a usable action.
+    const { sessionId, characterId, foeId } = await freshFight("warden", "Eda");
     await expect(
       useAction({
         sessionId,
         attackerId: characterId,
         kind: "ability",
-        ref: "guardians_vow",
+        ref: "snaring_vines",
         targetId: foeId,
       }),
     ).rejects.toThrow(/combat action/);
+  });
+
+  it("applies a defensive buff (Guardian's Vow → guarded) to the caster", async () => {
+    const { sessionId, characterId } = await freshFight("guardian", "Gar");
+    const { outcome } = await useAction({
+      sessionId,
+      attackerId: characterId,
+      kind: "ability",
+      ref: "guardians_vow",
+      targetId: characterId,
+    });
+    expect(outcome.kind).toBe("buff");
+    expect(outcome.actionName).toBe("Guardian's Vow");
+    expect(outcome.condition).toBe("guarded");
+    expect(outcome.targetName).toBe("Gar");
+    // The condition is persisted on the caster's per-session instance.
+    const inst = (await listCharacterInstances(sessionId)).find(
+      (i) => i.characterId === characterId,
+    )!;
+    expect(inst.conditions.some((c) => c.condition === "guarded")).toBe(true);
   });
 
   it("heals the caster with a heal ability, capped at max HP", async () => {

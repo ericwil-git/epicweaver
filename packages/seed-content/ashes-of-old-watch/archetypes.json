@@ -12,7 +12,8 @@
           "id": "guardians_vow",
           "name": "Guardian's Vow",
           "slot": "reaction",
-          "description": "Redirect an attack on an adjacent ally to self; gain +2 Defense against it."
+          "description": "Raise your guard for yourself or an ally: +2 Defense for 2 rounds.",
+          "effect": { "kind": "buff", "target": "ally", "condition": "guarded", "durationRounds": 2 }
         },
         {
           "id": "shield_break",
