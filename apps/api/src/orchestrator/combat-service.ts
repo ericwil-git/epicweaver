@@ -42,6 +42,7 @@ import {
   getCharacter,
   getSession,
   listCharactersForSession,
+  listParticipants,
   updateSessionPhase,
 } from "../persistence/sessions.js";
 import {
@@ -70,6 +71,7 @@ import { heroAttackBonus, heroDamageExpr } from "./hero-attack.js";
 import { resolveRulesProfile } from "./rules-profile.js";
 import { SessionError } from "./session-service.js";
 import { awardExperience } from "./character-progression-service.js";
+import { parseCombatCommand } from "./combat-command.js";
 
 /** Fallback enemy cap when a profile omits one. */
 const MAX_ENEMIES = 3;
@@ -749,6 +751,78 @@ export async function useAction(input: {
         })()
       : await resolveTurnsUntilHero(sessionId, attackerId, state.round, profile);
   return { combat, outcome };
+}
+
+/** The result of interpreting a typed/spoken utterance as a combat action. */
+export type CombatCommandResult =
+  | { handled: false }
+  | { handled: true; kind: "resolved"; outcome: CombatActionOutcome }
+  | { handled: true; kind: "clarify"; message: string }
+  | { handled: true; kind: "error"; message: string };
+
+/**
+ * Interpret a player utterance as a combat action on their turn (§8.5 slice 3).
+ *
+ * Returns `{ handled: false }` when combat isn't active, it isn't this player's
+ * turn, or the text isn't a recognizable combat command — the caller then falls
+ * back to the freeform narrative loop. When a command IS recognized it resolves
+ * through `useAction` (which broadcasts the line + combat view like any action),
+ * or reports a clarify/error message for the acting player.
+ */
+export async function resolveCombatCommand(
+  sessionId: string,
+  participantId: string,
+  text: string,
+): Promise<CombatCommandResult> {
+  const state = await getCombatState(sessionId);
+  if (!state || !state.active) return { handled: false };
+
+  const [participants, characters] = await Promise.all([
+    listParticipants(sessionId),
+    listCharactersForSession(sessionId),
+  ]);
+  const participant = participants.find((p) => p.id === participantId);
+  const hero =
+    participant && characters.find((c) => c.playerId === participant.playerId);
+  if (!hero) return { handled: false };
+  // Only the active hero can act; off-turn utterances fall through to narrative.
+  if (state.activeActorId !== hero.id) return { handled: false };
+
+  const view = await buildCombatView(sessionId);
+  if (!view) return { handled: false };
+
+  const parsed = parseCombatCommand(
+    text,
+    { id: hero.id, inventory: hero.inventory, abilities: hero.abilities },
+    view.order.map((o) => ({
+      actorId: o.actorId,
+      name: o.name,
+      kind: o.kind,
+      defeated: o.defeated,
+    })),
+  );
+
+  if (parsed.type === "none") return { handled: false };
+  if (parsed.type === "clarify") {
+    return { handled: true, kind: "clarify", message: parsed.message };
+  }
+
+  try {
+    const { outcome } = await useAction({
+      sessionId,
+      attackerId: hero.id,
+      kind: parsed.kind,
+      ref: parsed.ref,
+      targetId: parsed.targetId,
+    });
+    return { handled: true, kind: "resolved", outcome };
+  } catch (e) {
+    return {
+      handled: true,
+      kind: "error",
+      message: e instanceof Error ? e.message : "That action didn't work.",
+    };
+  }
 }
 
 /**

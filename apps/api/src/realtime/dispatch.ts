@@ -8,6 +8,7 @@
 
 import type {
   Command,
+  CombatActionOutcome,
   ParticipantSession,
   ServerEvent,
   SessionSnapshot,
@@ -26,6 +27,7 @@ import { getSession, updateParticipantRole } from "../persistence/sessions.js";
 import { withTransaction } from "../persistence/db.js";
 import { appendEvent } from "../persistence/event-log.js";
 import { runUtteranceTurn } from "../orchestrator/turn-loop.js";
+import { resolveCombatCommand } from "../orchestrator/combat-service.js";
 import {
   createApprovalRequest,
   isHumanDmActive,
@@ -269,6 +271,38 @@ async function handleUtterance(
     throw new CommandError("Connection is not bound to a participant");
   }
   const sessionId = command.sessionId;
+
+  // On the hero's combat turn, try to resolve the utterance as a concrete
+  // combat action ("shoot the brute", "use Precision Strike on the hound",
+  // "mend Wynn") before falling back to the freeform AI narrative loop.
+  const combatResult = await resolveCombatCommand(
+    sessionId,
+    identity.participantId,
+    command.payload.text,
+  );
+  if (combatResult.handled) {
+    if (combatResult.kind === "clarify" || combatResult.kind === "error") {
+      ctx.hub.sendToParticipant(
+        identity.participantId,
+        makeEphemeralEvent("notification", sessionId, {
+          kind: "combat",
+          body: combatResult.message,
+        }),
+      );
+    } else {
+      // useAction already broadcast the combat line + view to the table; give
+      // the acting player a direct confirmation of their typed action.
+      ctx.hub.sendToParticipant(
+        identity.participantId,
+        makeEphemeralEvent("notification", sessionId, {
+          kind: "info",
+          body: combatActionFeedback(combatResult.outcome),
+        }),
+      );
+    }
+    return;
+  }
+
   const result = await runUtteranceTurn(sessionId, identity.participantId, command.payload.text);
 
   const proposed: ProposedOutcome = {
@@ -309,6 +343,19 @@ async function handleUtterance(
       }),
     );
   }
+}
+
+/** A short, second-person confirmation of a resolved combat action for the actor. */
+function combatActionFeedback(outcome: CombatActionOutcome): string {
+  if (outcome.kind === "heal") {
+    if (!outcome.healed)
+      return `${outcome.actionName}: ${outcome.targetName} is already at full health.`;
+    return `✨ ${outcome.actionName} restores ${outcome.healed} HP to ${outcome.targetName}.`;
+  }
+  if (!outcome.hit) return `You missed ${outcome.targetName} with ${outcome.actionName}.`;
+  const crit = outcome.critical ? " (critical!)" : "";
+  const fell = outcome.targetDefeated ? ` — ${outcome.targetName} falls!` : "";
+  return `💥 ${outcome.actionName} hits ${outcome.targetName} for ${outcome.damage}${crit}!${fell}`;
 }
 
 /** Broadcast a confirmed outcome (roll + narration) to the whole table. */
