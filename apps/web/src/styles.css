@@ -395,6 +395,66 @@ input {
 .stat { display: flex; flex-direction: column; align-items: center; }
 .stat-val { font-size: 1.4rem; font-weight: 800; color: var(--accent); }
 .stat-label { font-size: 0.75rem; opacity: 0.7; }
+
+/* XP bar (shown only on the numeric progression dial). */
+.xp-bar { margin-top: 0.5rem; }
+.xp-track {
+  height: 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.xp-fill {
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e8a04c, #f4d06a);
+  transition: width 0.5s ease;
+}
+.xp-caption {
+  margin: 0.3rem 0 0;
+  font-size: 0.78rem;
+  opacity: 0.8;
+  text-align: center;
+}
+
+/* Level-up celebration banner. */
+.levelup-toast {
+  width: 100%;
+  margin-bottom: 0.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  color: #2a1e0e;
+  background: linear-gradient(90deg, #f4d06a, #e8a04c);
+  box-shadow: 0 4px 18px rgba(232, 160, 76, 0.45);
+  animation: levelup-pop 0.4s ease;
+}
+.levelup-star { font-size: 1.3rem; animation: levelup-spin 1.2s ease infinite; }
+@keyframes levelup-pop {
+  from { transform: scale(0.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes levelup-spin {
+  0%, 100% { transform: rotate(-12deg) scale(1); }
+  50% { transform: rotate(12deg) scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .levelup-toast, .levelup-star { animation: none; }
+}
+
+/* DM-only XP grant panel. */
+.grant-xp { background: var(--panel); border-radius: 12px; padding: 0.75rem; }
+.grant-xp h3 { color: var(--accent); margin: 0 0 0.5rem; }
+.grant-xp ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.grant-xp li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.grant-name em { opacity: 0.7; font-style: normal; font-size: 0.8rem; }
+.grant-actions { display: flex; gap: 0.4rem; }
+.grant-actions button { font-size: 0.82rem; padding: 0.3rem 0.6rem; }
 .abilities, .ptt, .whispers, .notifications, .dice {
   background: var(--panel);
   border-radius: 12px;

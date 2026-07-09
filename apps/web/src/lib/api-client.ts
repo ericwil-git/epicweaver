@@ -9,6 +9,7 @@ import type {
   Character,
   CharacterDraftResponse,
   CharacterOptionsResponse,
+  CharacterProgressionResponse,
   CombatActionResponse,
   CombatView,
   CreateCampaignResponse,
@@ -245,6 +246,31 @@ export const api = {
       { method: "POST", body: JSON.stringify({ participantId, name }) },
     );
     return r.character;
+  },
+
+  // ---- Progression (XP + leveling) ----
+
+  /** Grant XP; may level the hero up depending on the session's progression dial. */
+  async awardXp(
+    sessionId: string,
+    characterId: string,
+    amount: number,
+  ): Promise<CharacterProgressionResponse> {
+    return request<CharacterProgressionResponse>(
+      `/api/sessions/${sessionId}/characters/${characterId}/xp`,
+      { method: "POST", body: JSON.stringify({ amount }) },
+    );
+  },
+
+  /** Explicitly bump a hero up one level (a narrative milestone). */
+  async levelUp(
+    sessionId: string,
+    characterId: string,
+  ): Promise<CharacterProgressionResponse> {
+    return request<CharacterProgressionResponse>(
+      `/api/sessions/${sessionId}/characters/${characterId}/level-up`,
+      { method: "POST" },
+    );
   },
 
   /** One-shot bootstrap for the Admin studio: campaign → adventure → session. */

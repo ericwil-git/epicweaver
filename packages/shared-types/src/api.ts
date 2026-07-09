@@ -13,6 +13,8 @@ import type {
   CharacterDraftStatus,
   LevelProgress,
   ParticipantSession,
+  PresentationMode,
+  ProgressionMode,
   RollMethod,
   SafetyProfile,
   Session,
@@ -215,6 +217,8 @@ export interface SessionSnapshot {
   combat: CombatView | null;
   currentSceneId: Uuid | null;
   lastSeq: number;
+  /** The active presentation/progression dials, so surfaces can honor them. */
+  rules: { presentation: PresentationMode; progression: ProgressionMode };
 }
 
 // ---- Generic error ----

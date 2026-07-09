@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import type { AttackOutcome } from "@epicweaver/shared-types";
-import { useClientState } from "../lib/state-store.js";
+import { useClientState, store } from "../lib/state-store.js";
 import { useRealtime } from "../lib/useRealtime.js";
 import { api, ApiClientError } from "../lib/api-client.js";
+import { xpBarView } from "../lib/xp.js";
 import { startPtt, transcribe, playWhisperCue, startBrowserStt, sttBackendLikelyUnavailable, type PttRecorder, type BrowserSttSession } from "../lib/audio.js";
 import { DicePanel } from "../components/DicePanel.js";
 import { DMControls } from "../components/DMControls.js";
@@ -30,6 +31,8 @@ export function PlayerRoute() {
   const combat = useClientState((s) => s.combat);
   const privateMessages = useClientState((s) => s.privateMessages);
   const notifications = useClientState((s) => s.notifications);
+  const rules = useClientState((s) => s.rules);
+  const levelUp = useClientState((s) => s.levelUp);
 
   const mine = characters.find((c) => c.name === nickname) ?? characters.at(-1) ?? null;
   const isMyTurn = Boolean(
@@ -85,6 +88,47 @@ export function PlayerRoute() {
     const t = setTimeout(() => setTurnError(null), 3500);
     return () => clearTimeout(t);
   }, [turnError]);
+
+  // Celebrate a level-up for a few seconds, then clear it.
+  const myLevelUp =
+    levelUp && mine && levelUp.characterId === mine.id ? levelUp : null;
+  useEffect(() => {
+    if (!myLevelUp) return;
+    playWhisperCue();
+    const t = setTimeout(() => store.clearLevelUp(), 6000);
+    return () => clearTimeout(t);
+  }, [myLevelUp]);
+
+  // The player's DM view can hand out XP / milestone levels to the party.
+  const [grantBusy, setGrantBusy] = useState<string | null>(null);
+  async function grantXp(characterId: string, amount: number) {
+    if (!sessionId) return;
+    setGrantBusy(characterId);
+    try {
+      await api.awardXp(sessionId, characterId, amount);
+    } catch {
+      /* transient; the sheet stays as-is */
+    } finally {
+      setGrantBusy(null);
+    }
+  }
+  async function grantLevel(characterId: string) {
+    if (!sessionId) return;
+    setGrantBusy(characterId);
+    try {
+      await api.levelUp(sessionId, characterId);
+    } catch {
+      /* transient */
+    } finally {
+      setGrantBusy(null);
+    }
+  }
+
+  // Show the XP bar only when the progression dial surfaces numbers; the family
+  // (milestone) dial keeps XP hidden and celebrates level-ups instead.
+  const showXpBar =
+    rules?.progression === "xp" && rules?.presentation !== "family";
+  const xp = mine ? xpBarView(mine.experience ?? 0) : null;
 
   async function startTalking() {
     setVoiceNote(null);
@@ -198,6 +242,16 @@ export function PlayerRoute() {
         </div>
       )}
 
+      {myLevelUp && (
+        <div className="levelup-toast" role="status" aria-live="polite">
+          <span className="levelup-star">⭐</span>
+          <span>
+            Level up! You reached <strong>Level {myLevelUp.toLevel}</strong>
+            {myLevelUp.hpGain > 0 ? ` (+${myLevelUp.hpGain} HP)` : ""}
+          </span>
+        </div>
+      )}
+
       {combat?.active && (
         <section
           className={isMyTurn ? "turn-banner your-turn" : "turn-banner"}
@@ -241,6 +295,10 @@ export function PlayerRoute() {
       {mine && (
         <section className="sheet">
           <div className="stat">
+            <span className="stat-val">Lv {mine.level}</span>
+            <span className="stat-label">Level</span>
+          </div>
+          <div className="stat">
             <span className="stat-val">
               {mine.currentHp}/{mine.maxHp}
             </span>
@@ -254,6 +312,22 @@ export function PlayerRoute() {
             <span className="stat-val">{mine.movement}</span>
             <span className="stat-label">Move</span>
           </div>
+        </section>
+      )}
+
+      {mine && showXpBar && xp && (
+        <section className="xp-bar" aria-label="Experience">
+          <div className="xp-track">
+            <div
+              className="xp-fill"
+              style={{ width: `${Math.round(xp.progress * 100)}%` }}
+            />
+          </div>
+          <p className="xp-caption">
+            {xp.atMax
+              ? `Level ${xp.level} · max level`
+              : `Level ${xp.level} · ${xp.xpToNext} XP to level ${xp.level + 1}`}
+          </p>
         </section>
       )}
 
@@ -342,6 +416,37 @@ export function PlayerRoute() {
 
       {isDm && sessionId && (
         <DMControls sessionId={sessionId} client={clientRef.current} />
+      )}
+
+      {isDm && sessionId && characters.length > 0 && (
+        <section className="grant-xp">
+          <h3>Grant XP</h3>
+          <ul>
+            {characters.map((c) => (
+              <li key={c.id}>
+                <span className="grant-name">
+                  {c.name} <em>Lv {c.level}</em>
+                </span>
+                <span className="grant-actions">
+                  <button
+                    type="button"
+                    disabled={grantBusy === c.id}
+                    onClick={() => void grantXp(c.id, 100)}
+                  >
+                    +100 XP
+                  </button>
+                  <button
+                    type="button"
+                    disabled={grantBusy === c.id}
+                    onClick={() => void grantLevel(c.id)}
+                  >
+                    Level up
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <footer className="player-footer">

@@ -308,6 +308,8 @@ export async function buildSnapshot(
   ]);
   const { buildCombatView } = await import("./combat-service.js");
   const combat = await buildCombatView(sessionId);
+  const { resolveRulesProfile } = await import("./rules-profile.js");
+  const profile = resolveRulesProfile(sessionId);
 
   return {
     session,
@@ -322,6 +324,10 @@ export async function buildSnapshot(
     combat,
     currentSceneId: session.currentSceneId,
     lastSeq: session.lastSeq,
+    rules: {
+      presentation: profile.presentation,
+      progression: profile.progression,
+    },
   };
 }
 

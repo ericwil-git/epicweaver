@@ -24,6 +24,7 @@ import {
   listRecruitableCharacters,
   recruitCharacter,
   selectCharacter,
+  buildSnapshot,
   SessionError,
 } from "../orchestrator/session-service.js";
 import {
@@ -37,6 +38,7 @@ import {
   awardExperience,
   levelUp,
 } from "../orchestrator/character-progression-service.js";
+import { getActiveHub } from "../realtime/active-hub.js";
 import {
   getCharacter,
   updateCharacterName,
@@ -47,6 +49,46 @@ function handleError(reply: FastifyReply, err: unknown) {
     return reply.code(err.statusCode).send({ error: "session_error", message: err.message });
   }
   throw err;
+}
+
+/**
+ * Push the progression result to connected devices: a fresh snapshot so every
+ * sheet reflects the new XP/level/HP, plus a level-up reveal on a level-up.
+ */
+async function broadcastProgression(
+  sessionId: string,
+  result: CharacterProgressionResponse,
+): Promise<void> {
+  const hub = getActiveHub();
+  if (!hub) return;
+  const snapshot = await buildSnapshot(sessionId);
+  const ts = new Date().toISOString();
+  const stateEvent = {
+    type: "session.state" as const,
+    sessionId,
+    seq: -1,
+    ts,
+    payload: { snapshot: snapshot as unknown as Record<string, unknown> },
+  };
+  hub.broadcastToSession(sessionId, stateEvent);
+  hub.broadcastToCentral(sessionId, stateEvent);
+  if (result.leveledUp) {
+    const levelEvent = {
+      type: "character.leveled" as const,
+      sessionId,
+      seq: -1,
+      ts,
+      payload: {
+        characterId: result.character.id,
+        fromLevel: result.fromLevel,
+        toLevel: result.toLevel,
+        levelsGained: result.levelsGained,
+        hpGain: result.hpGain,
+      },
+    };
+    hub.broadcastToSession(sessionId, levelEvent);
+    hub.broadcastToCentral(sessionId, levelEvent);
+  }
 }
 
 export async function joinRoutes(app: FastifyInstance): Promise<void> {
@@ -254,6 +296,7 @@ export async function joinRoutes(app: FastifyInstance): Promise<void> {
           characterId: req.params.characterId,
           amount,
         });
+        await broadcastProgression(req.params.sessionId, result);
         return reply.send(result);
       } catch (err) {
         return handleError(reply, err);
@@ -270,6 +313,7 @@ export async function joinRoutes(app: FastifyInstance): Promise<void> {
           sessionId: req.params.sessionId,
           characterId: req.params.characterId,
         });
+        await broadcastProgression(req.params.sessionId, result);
         return reply.send(result);
       } catch (err) {
         return handleError(reply, err);

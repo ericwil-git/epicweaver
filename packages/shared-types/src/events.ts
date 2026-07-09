@@ -120,6 +120,14 @@ export interface SessionSummaryPayload {
   nextHook: string | null;
 }
 
+export interface CharacterLeveledPayload {
+  characterId: Uuid;
+  fromLevel: number;
+  toLevel: number;
+  levelsGained: number;
+  hpGain: number;
+}
+
 // ---------------------------------------------------------------------------
 // Event union
 // ---------------------------------------------------------------------------
@@ -139,6 +147,7 @@ export type ServerEvent =
   | EventEnvelope<"presence", PresencePayload>
   | EventEnvelope<"dm.approvalRequested", DmApprovalRequestedPayload>
   | EventEnvelope<"safety.intervention", SafetyInterventionPayload>
-  | EventEnvelope<"session.summary", SessionSummaryPayload>;
+  | EventEnvelope<"session.summary", SessionSummaryPayload>
+  | EventEnvelope<"character.leveled", CharacterLeveledPayload>;
 
 export type ServerEventType = ServerEvent["type"];

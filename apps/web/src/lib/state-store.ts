@@ -11,6 +11,8 @@ import type {
   Character,
   CombatView,
   ParticipantSession,
+  PresentationMode,
+  ProgressionMode,
   ServerEvent,
   SessionPhase,
   SessionSnapshot,
@@ -20,6 +22,14 @@ export interface PendingDecision {
   decisionId: string;
   narration: string;
   check: { outcome: string; total: number } | null;
+}
+
+/** A transient level-up celebration for one character. */
+export interface LevelUpReveal {
+  characterId: string;
+  toLevel: number;
+  levelsGained: number;
+  hpGain: number;
 }
 
 export interface ClientState {
@@ -39,6 +49,8 @@ export interface ClientState {
   pendingDecisions: PendingDecision[];
   safetyAlerts: string[];
   recap: { summary: string; nextHook: string | null } | null;
+  rules: { presentation: PresentationMode; progression: ProgressionMode } | null;
+  levelUp: LevelUpReveal | null;
 }
 
 const initial: ClientState = {
@@ -58,6 +70,8 @@ const initial: ClientState = {
   pendingDecisions: [],
   safetyAlerts: [],
   recap: null,
+  rules: null,
+  levelUp: null,
 };
 
 class Store {
@@ -99,6 +113,7 @@ class Store {
       participants: snap.participants,
       characters: snap.characters,
       combat: snap.combat ?? null,
+      rules: snap.rules ?? null,
     });
   }
 
@@ -225,6 +240,16 @@ class Store {
           recap: { summary: event.payload.summary, nextHook: event.payload.nextHook },
         });
         break;
+      case "character.leveled":
+        this.set({
+          levelUp: {
+            characterId: event.payload.characterId,
+            toLevel: event.payload.toLevel,
+            levelsGained: event.payload.levelsGained,
+            hpGain: event.payload.hpGain,
+          },
+        });
+        break;
       default:
         break;
     }
@@ -237,6 +262,11 @@ class Store {
         (d) => d.decisionId !== decisionId,
       ),
     });
+  }
+
+  /** Dismiss the level-up celebration once it has been shown. */
+  clearLevelUp(): void {
+    this.set({ levelUp: null });
   }
 }
 
