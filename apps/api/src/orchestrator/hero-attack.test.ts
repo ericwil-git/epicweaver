@@ -9,38 +9,43 @@ import {
 
 function attrs(partial: Partial<AttributeBlock>): AttributeBlock {
   return {
-    might: 0,
-    agility: 0,
-    endurance: 0,
-    intellect: 0,
-    insight: 0,
-    presence: 0,
+    might: 10,
+    agility: 10,
+    endurance: 10,
+    intellect: 10,
+    insight: 10,
+    presence: 10,
     ...partial,
   };
 }
 
 describe("hero-attack", () => {
-  it("picks the best offensive attribute", () => {
-    expect(offenseAttribute(attrs({ might: 2, agility: 4, intellect: 1 }))).toEqual({
+  it("picks the best offensive attribute (raw 3–18 score)", () => {
+    expect(
+      offenseAttribute(attrs({ might: 14, agility: 18, intellect: 12 })),
+    ).toEqual({
       name: "Agility",
-      value: 4,
+      value: 18,
     });
   });
 
-  it("builds a typed modifier list (proficiency + ability)", () => {
-    const mods = heroAttackBonus(attrs({ might: 2 }));
+  it("builds a typed modifier list (proficiency + ability modifier)", () => {
+    // Might 14 → +2 ability modifier.
+    const mods = heroAttackBonus(attrs({ might: 14 }));
     expect(mods).toEqual([
       { source: "Proficiency", type: "proficiency", value: 3 },
       { source: "Might", type: "ability", value: 2 },
     ]);
   });
 
-  it("resolves to the same total as the prior 3 + offense formula", () => {
-    const mods = heroAttackBonus(attrs({ intellect: 4 }));
-    expect(resolveStat(mods).total).toBe(7); // 3 proficiency + 4 intellect
+  it("resolves proficiency + the offense ability modifier", () => {
+    // Intellect 18 → +4 modifier; 3 + 4 = 7.
+    const mods = heroAttackBonus(attrs({ intellect: 18 }));
+    expect(resolveStat(mods).total).toBe(7);
   });
 
   it("omits a zero ability contribution but keeps proficiency", () => {
+    // All 10s → +0 modifier, so only proficiency remains.
     const mods = heroAttackBonus(attrs({}));
     expect(mods).toEqual([
       { source: "Proficiency", type: "proficiency", value: 3 },
@@ -48,8 +53,8 @@ describe("hero-attack", () => {
     expect(resolveStat(mods).total).toBe(3);
   });
 
-  it("derives damage from offense (1d8 + max(1, offense-1))", () => {
-    expect(heroDamageExpr(attrs({ might: 4 }))).toBe("1d8+3");
-    expect(heroDamageExpr(attrs({}))).toBe("1d8+1");
+  it("derives damage from the offense modifier (1d8 + max(1, mod))", () => {
+    expect(heroDamageExpr(attrs({ might: 18 }))).toBe("1d8+4"); // +4 mod
+    expect(heroDamageExpr(attrs({}))).toBe("1d8+1"); // +0 mod → floor at 1
   });
 });

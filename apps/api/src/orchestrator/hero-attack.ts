@@ -10,19 +10,24 @@
  */
 
 import type { AttributeBlock, Modifier } from "@epicweaver/shared-types";
+import { abilityModifier } from "@epicweaver/rules-engine";
 
 /** Flat proficiency baseline every hero's basic attack starts from. */
 const BASE_PROFICIENCY = 3;
 
-/** The attribute driving a hero's basic attack: best of might/agility/intellect. */
+/**
+ * The attribute driving a hero's basic attack: best of might/agility/intellect.
+ * Returns the raw 3–18 SCORE (average is 10/11); the modifier is derived where
+ * the rules act on it.
+ */
 export function offenseAttribute(attrs: AttributeBlock): {
   name: string;
   value: number;
 } {
   const candidates: Array<[string, number]> = [
-    ["Might", attrs.might ?? 0],
-    ["Agility", attrs.agility ?? 0],
-    ["Intellect", attrs.intellect ?? 0],
+    ["Might", attrs.might ?? 10],
+    ["Agility", attrs.agility ?? 10],
+    ["Intellect", attrs.intellect ?? 10],
   ];
   candidates.sort((a, b) => b[1] - a[1]);
   const [name, value] = candidates[0]!;
@@ -32,19 +37,20 @@ export function offenseAttribute(attrs: AttributeBlock): {
 /** Typed modifier list for a hero's basic attack bonus (deep model, §8.5). */
 export function heroAttackBonus(attrs: AttributeBlock): Modifier[] {
   const offense = offenseAttribute(attrs);
+  const abilityMod = abilityModifier(offense.value);
   const mods: Modifier[] = [
     { source: "Proficiency", type: "proficiency", value: BASE_PROFICIENCY },
   ];
-  if (offense.value !== 0) {
-    mods.push({ source: offense.name, type: "ability", value: offense.value });
+  if (abilityMod !== 0) {
+    mods.push({ source: offense.name, type: "ability", value: abilityMod });
   }
   // Weapon/armor items append `item` modifiers here once inventory carries
   // attack data — no caller change required (StatValue stays a Modifier[]).
   return mods;
 }
 
-/** Damage expression for a hero's basic attack, scaled by their offense. */
+/** Damage expression for a hero's basic attack, scaled by their offense modifier. */
 export function heroDamageExpr(attrs: AttributeBlock): string {
-  const offense = offenseAttribute(attrs).value;
-  return `1d8+${Math.max(1, offense - 1)}`;
+  const abilityMod = abilityModifier(offenseAttribute(attrs).value);
+  return `1d8+${Math.max(1, abilityMod)}`;
 }

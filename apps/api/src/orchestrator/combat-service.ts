@@ -25,6 +25,7 @@ import type {
 } from "@epicweaver/shared-types";
 import {
   CryptoRng,
+  abilityModifier,
   advanceTurn as advanceTurnOrder,
   creatureStatsForTier,
   resolveAttack,
@@ -423,7 +424,9 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
     const actors: InitiativeActor[] = characters.map((c) => ({
       actorId: c.id,
       actorKind: "character" as TokenKind,
-      agility: c.attributes.agility ?? 0,
+      // Agility is a 3–18 score; initiative uses its modifier so heroes and
+      // creatures (movement-derived proxy) sit on the same small scale.
+      agility: abilityModifier(c.attributes.agility ?? 10),
     }));
 
     for (const t of templates.slice(0, profile.maxEnemies ?? MAX_ENEMIES)) {

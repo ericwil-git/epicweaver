@@ -3,7 +3,7 @@
     {
       "key": "bladebound_guardian",
       "name": "Bladebound Guardian",
-      "attributes": { "might": 3, "agility": 1, "endurance": 3, "intellect": 0, "insight": 1, "presence": 1 },
+      "attributes": { "might": 16, "agility": 12, "endurance": 16, "intellect": 10, "insight": 12, "presence": 12 },
       "maxHp": 30,
       "defense": 16,
       "movement": 5,
@@ -44,7 +44,7 @@
     {
       "key": "ember_adept",
       "name": "Ember Adept",
-      "attributes": { "might": 0, "agility": 2, "endurance": 1, "intellect": 4, "insight": 1, "presence": 1 },
+      "attributes": { "might": 10, "agility": 14, "endurance": 12, "intellect": 18, "insight": 12, "presence": 12 },
       "maxHp": 20,
       "defense": 12,
       "movement": 5,
@@ -86,7 +86,7 @@
     {
       "key": "shadow_scout",
       "name": "Shadow Scout",
-      "attributes": { "might": 1, "agility": 4, "endurance": 1, "intellect": 1, "insight": 2, "presence": 0 },
+      "attributes": { "might": 12, "agility": 18, "endurance": 12, "intellect": 12, "insight": 14, "presence": 10 },
       "maxHp": 22,
       "defense": 14,
       "movement": 6,
@@ -127,7 +127,7 @@
     {
       "key": "wildsong_warden",
       "name": "Wildsong Warden",
-      "attributes": { "might": 1, "agility": 2, "endurance": 2, "intellect": 1, "insight": 3, "presence": 2 },
+      "attributes": { "might": 12, "agility": 14, "endurance": 14, "intellect": 12, "insight": 16, "presence": 14 },
       "maxHp": 24,
       "defense": 13,
       "movement": 5,
