@@ -88,6 +88,20 @@ d("Combat actions — weapons & abilities", () => {
     expect(typeof outcome.damage).toBe("number");
   });
 
+  it("uses the secondary weapon by id", async () => {
+    const { sessionId, characterId, foeId } = await freshFight("guardian", "Gair");
+    const { outcome } = await useAction({
+      sessionId,
+      attackerId: characterId,
+      kind: "weapon",
+      ref: "watch_crossbow",
+      targetId: foeId,
+    });
+    expect(outcome.kind).toBe("attack");
+    expect(outcome.actionName).toBe("Watch Crossbow");
+    expect(typeof outcome.damage).toBe("number");
+  });
+
   it("uses the default weapon when no ref is given", async () => {
     const { sessionId, characterId, foeId } = await freshFight("guardian", "Dara");
     const { outcome } = await useAction({
@@ -138,5 +152,34 @@ d("Combat actions — weapons & abilities", () => {
     expect(outcome.kind).toBe("heal");
     expect(outcome.actionName).toBe("Mend Wounds");
     expect(outcome.healed).toBe(1);
+  });
+
+  it("heals a chosen ally by targetId (routes to that instance)", async () => {
+    const { sessionId, characterId } = await freshFight("warden", "Isolde");
+    // Wound the warden and heal via an explicit targetId — mend_wounds now
+    // targets an ally, so it must resolve the target from the roster rather
+    // than defaulting to the caster's implicit id.
+    const before = (await listCharacterInstances(sessionId)).find(
+      (i) => i.characterId === characterId,
+    )!;
+    await withTransaction((client) =>
+      updateCharacterInstanceHp(
+        client,
+        sessionId,
+        characterId,
+        before.maxHp - 4,
+        false,
+      ),
+    );
+    const { outcome } = await useAction({
+      sessionId,
+      attackerId: characterId,
+      kind: "ability",
+      ref: "mend_wounds",
+      targetId: characterId,
+    });
+    expect(outcome.kind).toBe("heal");
+    expect(outcome.targetName).toBe("Isolde");
+    expect(outcome.healed).toBe(4);
   });
 });

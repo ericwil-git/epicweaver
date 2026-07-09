@@ -339,8 +339,11 @@ export interface AbilityDef {
 /** The combat effect of a usable ability/spell (see {@link AbilityDef.effect}). */
 export interface AbilityEffect {
   kind: "attack" | "heal";
-  /** Who it targets: an enemy (attack) or the caster themselves (heal). */
-  target: "enemy" | "self";
+  /**
+   * Who it targets: an enemy (attack), a friendly party member incl. self
+   * ("ally"), or strictly the caster ("self", e.g. a self-only buff).
+   */
+  target: "enemy" | "ally" | "self";
   /** Damage or healing dice expression, e.g. "1d8+4" or "2d6+3". */
   amount?: string;
   /** Bonus to the attack roll for attack effects (e.g. Precision Strike +2). */
@@ -469,6 +472,14 @@ export interface InventoryItem {
   defenseModifiers?: Modifier[];
   /** Weapon damage expression override while equipped, e.g. "1d10+2". */
   damage?: string;
+  /**
+   * For weapons: whether this is the character's primary or secondary armament.
+   * The basic (tap-to-attack) attack always uses the primary; the secondary is
+   * an explicit "use" option. Non-weapons (armor) omit this.
+   */
+  weaponSlot?: "primary" | "secondary";
+  /** For weapons: melee or ranged. Flavor + future range mechanics. */
+  range?: "melee" | "ranged";
 }
 
 /** Starter archetype definition from seed content (§22.3). */

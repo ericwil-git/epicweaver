@@ -4,6 +4,7 @@ import {
   equippedAttackModifiers,
   equippedDefenseModifiers,
   equippedWeaponDamage,
+  primaryWeapon,
 } from "./equipment.js";
 
 const sword: InventoryItem = {
@@ -57,5 +58,52 @@ describe("equipment", () => {
     expect(equippedAttackModifiers(undefined)).toEqual([]);
     expect(equippedDefenseModifiers([])).toEqual([]);
     expect(equippedWeaponDamage(undefined)).toBeNull();
+  });
+
+  describe("primary vs secondary weapons", () => {
+    const primaryBlade: InventoryItem = {
+      id: "warded_blade",
+      name: "Warded Blade",
+      quantity: 1,
+      equipped: true,
+      attackModifiers: [{ source: "Warded Blade", type: "item", value: 1 }],
+      damage: "1d10+2",
+      weaponSlot: "primary",
+      range: "melee",
+    };
+    const secondaryBow: InventoryItem = {
+      id: "watch_crossbow",
+      name: "Watch Crossbow",
+      quantity: 1,
+      equipped: true,
+      // A heavier secondary that (hypothetically) also carries a bonus; the
+      // basic attack must NOT pick it up.
+      attackModifiers: [{ source: "Watch Crossbow", type: "item", value: 5 }],
+      damage: "1d6",
+      weaponSlot: "secondary",
+      range: "ranged",
+    };
+
+    it("selects the primary weapon regardless of order", () => {
+      expect(primaryWeapon([armor, secondaryBow, primaryBlade])?.id).toBe(
+        "warded_blade",
+      );
+    });
+
+    it("takes attack modifiers from the primary weapon only", () => {
+      expect(
+        equippedAttackModifiers([primaryBlade, secondaryBow, armor]),
+      ).toEqual([{ source: "Warded Blade", type: "item", value: 1 }]);
+    });
+
+    it("takes damage from the primary weapon, not the secondary", () => {
+      expect(equippedWeaponDamage([secondaryBow, primaryBlade, armor])).toBe(
+        "1d10+2",
+      );
+    });
+
+    it("falls back to the first equipped weapon when nothing is tagged", () => {
+      expect(primaryWeapon([armor, sword])?.id).toBe("sword");
+    });
   });
 });

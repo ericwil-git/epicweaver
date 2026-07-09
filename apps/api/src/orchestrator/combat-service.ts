@@ -612,6 +612,7 @@ export async function useAction(input: {
   let attackBonus: StatValue = attacker.attackBonus;
   let damageExpr = attacker.damageExpr;
   let healExpr = "1d6";
+  let healTargetMode: "ally" | "self" = "self";
 
   if (input.kind === "weapon") {
     if (input.ref) {
@@ -649,27 +650,53 @@ export async function useAction(input: {
       damageExpr = ability.effect.amount ?? attacker.damageExpr;
     } else {
       healExpr = ability.effect.amount ?? "1d6";
+      healTargetMode = ability.effect.target === "ally" ? "ally" : "self";
     }
   }
 
-  // ---- Self heal ----
+  // ---- Heal an ally (or self) ----
   if (effectKind === "heal") {
+    const healTarget =
+      healTargetMode === "ally" && input.targetId
+        ? roster.get(input.targetId)
+        : attacker;
+    if (!healTarget || healTarget.kind !== "character") {
+      throw new SessionError("Invalid heal target", 409);
+    }
     const roll = rollDamage(rng, healExpr);
-    const healed = Math.max(0, Math.min(attacker.maxHp - attacker.currentHp, roll.total));
-    const after = attacker.currentHp + healed;
+    const healed = Math.max(
+      0,
+      Math.min(healTarget.maxHp - healTarget.currentHp, roll.total),
+    );
+    const after = healTarget.currentHp + healed;
+    const stillDefeated = after <= 0;
     await withTransaction(async (client) => {
-      await updateCharacterInstanceHp(client, sessionId, attackerId, after, false);
+      await updateCharacterInstanceHp(
+        client,
+        sessionId,
+        healTarget.id,
+        after,
+        stillDefeated,
+      );
       await appendEvent(client, sessionId, "action.resolved", {
         attackerId,
+        targetId: healTarget.id,
         action: label,
         kind: "heal",
         healed,
       });
     });
-    attacker.currentHp = after;
+    healTarget.currentHp = after;
+    if (!stillDefeated) healTarget.defeated = false;
     broadcastLine(
       sessionId,
-      formatHealLine(profile.presentation, attacker.name, label ?? "a spell", healed),
+      formatHealLine(
+        profile.presentation,
+        attacker.name,
+        label ?? "a spell",
+        healed,
+        healTarget.name,
+      ),
     );
     const view = await buildCombatView(sessionId);
     if (view) broadcastCombat(sessionId, view);
@@ -677,7 +704,7 @@ export async function useAction(input: {
       actorName: attacker.name,
       actionName: label ?? "Heal",
       kind: "heal",
-      targetName: attacker.name,
+      targetName: healTarget.name,
       healed,
     };
     const combat = await resolveTurnsUntilHero(

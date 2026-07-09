@@ -85,19 +85,22 @@ export function formatHealLine(
   actorName: string,
   action: string,
   healed: number,
+  targetName?: string,
 ): string {
+  const onTarget =
+    targetName && targetName !== actorName ? ` on ${targetName}` : "";
   if (healed <= 0) {
     return mode === "expert"
-      ? `${actorName} uses ${action}: already at full health.`
-      : `${actorName} uses ${action}, but is already hale.`;
+      ? `${actorName} uses ${action}${onTarget}: already at full health.`
+      : `${actorName} uses ${action}${onTarget}, but no wounds to mend.`;
   }
   switch (mode) {
     case "family":
-      return `${actorName} uses ${action} and mends ${healed} HP!`;
+      return `${actorName} uses ${action}${onTarget} and mends ${healed} HP!`;
     case "expert":
-      return `${actorName} uses ${action}: heals ${healed} HP.`;
+      return `${actorName} uses ${action}${onTarget}: heals ${healed} HP.`;
     default:
-      return `${actorName} uses ${action}, restoring ${healed} HP.`;
+      return `${actorName} uses ${action}${onTarget}, restoring ${healed} HP.`;
   }
 }
 

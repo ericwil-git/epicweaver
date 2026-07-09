@@ -60,7 +60,19 @@
           "equipped": true,
           "description": "A guardian's blade etched with old-watch wards.",
           "attackModifiers": [{ "source": "Warded Blade", "type": "item", "value": 1 }],
-          "damage": "1d10+2"
+          "damage": "1d10+2",
+          "weaponSlot": "primary",
+          "range": "melee"
+        },
+        {
+          "id": "watch_crossbow",
+          "name": "Watch Crossbow",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A compact watch-issue crossbow for keeping foes at bay.",
+          "damage": "1d6",
+          "weaponSlot": "secondary",
+          "range": "ranged"
         },
         {
           "id": "guardian_plate",
@@ -144,7 +156,19 @@
           "equipped": true,
           "description": "A smoldering focus stone that channels cinders.",
           "attackModifiers": [{ "source": "Ember Focus", "type": "item", "value": 1 }],
-          "damage": "1d8+2"
+          "damage": "1d8+2",
+          "weaponSlot": "primary",
+          "range": "ranged"
+        },
+        {
+          "id": "bound_dagger",
+          "name": "Bound Dagger",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A slim blade bound with a wisp of the adept's flame.",
+          "damage": "1d4+1",
+          "weaponSlot": "secondary",
+          "range": "melee"
         },
         {
           "id": "adepts_robes",
@@ -217,7 +241,19 @@
           "equipped": true,
           "description": "A matched pair, quick in the dark.",
           "attackModifiers": [{ "source": "Twin Daggers", "type": "item", "value": 1 }],
-          "damage": "1d6+2"
+          "damage": "1d6+2",
+          "weaponSlot": "primary",
+          "range": "melee"
+        },
+        {
+          "id": "shortbow",
+          "name": "Shortbow",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A short recurve bow for a quiet shot from cover.",
+          "damage": "1d6",
+          "weaponSlot": "secondary",
+          "range": "ranged"
         },
         {
           "id": "shadow_leathers",
@@ -243,7 +279,7 @@
           "slot": "primary",
           "description": "Heal ally 2d6+3.",
           "uses": 3,
-          "effect": { "kind": "heal", "target": "self", "amount": "2d6+3" }
+          "effect": { "kind": "heal", "target": "ally", "amount": "2d6+3" }
         },
         {
           "id": "snaring_vines",
@@ -300,7 +336,19 @@
           "equipped": true,
           "description": "A living stave humming with the wild's song.",
           "attackModifiers": [{ "source": "Warden's Stave", "type": "item", "value": 1 }],
-          "damage": "1d8+1"
+          "damage": "1d8+1",
+          "weaponSlot": "primary",
+          "range": "melee"
+        },
+        {
+          "id": "warden_sling",
+          "name": "Sling",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A worn leather sling and a pouch of river stones.",
+          "damage": "1d4",
+          "weaponSlot": "secondary",
+          "range": "ranged"
         },
         {
           "id": "bark_vest",
@@ -373,7 +421,19 @@
           "equipped": true,
           "description": "A tall bow of seasoned yew, range 12.",
           "attackModifiers": [{ "source": "Yew Longbow", "type": "item", "value": 1 }],
-          "damage": "1d8+2"
+          "damage": "1d8+2",
+          "weaponSlot": "primary",
+          "range": "ranged"
+        },
+        {
+          "id": "hunting_sword",
+          "name": "Hunting Sword",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A short, sturdy blade for close work when foes close in.",
+          "damage": "1d6+1",
+          "weaponSlot": "secondary",
+          "range": "melee"
         },
         {
           "id": "rangers_leathers",
@@ -456,7 +516,19 @@
           "equipped": true,
           "description": "A shard of everfrost that never melts in the hand.",
           "attackModifiers": [{ "source": "Rime Focus", "type": "item", "value": 1 }],
-          "damage": "1d8+2"
+          "damage": "1d8+2",
+          "weaponSlot": "primary",
+          "range": "ranged"
+        },
+        {
+          "id": "icebrand_dirk",
+          "name": "Icebrand Dirk",
+          "quantity": 1,
+          "equipped": true,
+          "description": "A dirk of blue ice that bites cold at the touch.",
+          "damage": "1d4+1",
+          "weaponSlot": "secondary",
+          "range": "melee"
         },
         {
           "id": "rimeweave_robes",
@@ -529,7 +601,19 @@
           "equipped": true,
           "description": "A needle-pointed blade made for finding gaps in armor.",
           "attackModifiers": [{ "source": "Rondel Dagger", "type": "item", "value": 1 }],
-          "damage": "1d6+2"
+          "damage": "1d6+2",
+          "weaponSlot": "primary",
+          "range": "melee"
+        },
+        {
+          "id": "parrying_dagger",
+          "name": "Parrying Dagger",
+          "quantity": 1,
+          "equipped": true,
+          "description": "An off-hand blade for turning aside a blow.",
+          "damage": "1d4+1",
+          "weaponSlot": "secondary",
+          "range": "melee"
         },
         {
           "id": "padded_silks",
