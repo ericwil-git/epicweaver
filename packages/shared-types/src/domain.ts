@@ -391,6 +391,25 @@ export interface Archetype {
   inventory?: InventoryItem[];
 }
 
+/**
+ * A lineage chosen during character creation. Ancestry adjusts the rolled
+ * ability scores and grants flavor/mechanical traits (§22). Content, not code —
+ * add or tune ancestries in seed content.
+ */
+export interface Ancestry {
+  key: string;
+  name: string;
+  description: string;
+  /** Ability score adjustments applied to the rolled 3–18 scores at creation. */
+  attributeModifiers: Partial<Record<AttributeName, number>>;
+  /** Base movement in tiles; overrides the archetype default when set. */
+  movement?: number;
+  /** Size category (affects reach/targeting rules later). */
+  size?: "small" | "medium";
+  /** Short flavor + mechanical traits granted by the lineage. */
+  traits: string[];
+}
+
 // ---------------------------------------------------------------------------
 // Runtime entities (§15.2)
 // ---------------------------------------------------------------------------

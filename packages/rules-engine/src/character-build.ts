@@ -215,3 +215,23 @@ export function assignByPriority(
   });
   return block;
 }
+
+/**
+ * Apply a lineage's ability adjustments to already-assigned scores (Step:
+ * ancestry). Each per-attribute delta is added and the result clamped to the
+ * 3–18 band. Content-agnostic: callers pass the ancestry's `attributeModifiers`.
+ */
+export function applyAncestry(
+  scores: AttributeBlock,
+  modifiers: Partial<Record<AttributeName, number>>,
+): AttributeBlock {
+  const block = {} as AttributeBlock;
+  for (const attr of ATTRIBUTE_NAMES) {
+    const raw = (scores[attr] ?? 10) + (modifiers[attr] ?? 0);
+    block[attr] = Math.max(
+      MIN_ABILITY_SCORE,
+      Math.min(MAX_ABILITY_SCORE, raw),
+    );
+  }
+  return block;
+}

@@ -1,7 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { calculateBalance, type CombatantStats } from "@epicweaver/rules-engine";
+import {
+  applyAncestry,
+  calculateBalance,
+  type CombatantStats,
+} from "@epicweaver/rules-engine";
 import {
   ashesAdventure,
+  ashesAncestries,
   ashesArchetypes,
   ashesCreatures,
   ashesMap,
@@ -24,6 +29,39 @@ describe("Ashes of the Old Watch seed content", () => {
       expect(a.defense).toBeGreaterThan(0);
       expect(a.movement).toBeGreaterThan(0);
       expect(a.abilities.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("defines the seven ancestries with valid, in-band adjustments", () => {
+    const keys = ashesAncestries.map((a) => a.key);
+    expect(keys).toEqual([
+      "human",
+      "high_elf",
+      "wood_elf",
+      "dark_elf",
+      "dwarf",
+      "hobbit",
+      "pixie",
+    ]);
+    // Every ancestry has a name, description, and at least one trait; applying
+    // its modifiers to average scores stays within the 3–18 band.
+    const average = {
+      might: 10,
+      agility: 10,
+      endurance: 10,
+      intellect: 10,
+      insight: 10,
+      presence: 10,
+    };
+    for (const anc of ashesAncestries) {
+      expect(anc.name.length).toBeGreaterThan(0);
+      expect(anc.description.length).toBeGreaterThan(0);
+      expect(anc.traits.length).toBeGreaterThanOrEqual(1);
+      const adjusted = applyAncestry(average, anc.attributeModifiers);
+      for (const score of Object.values(adjusted)) {
+        expect(score).toBeGreaterThanOrEqual(3);
+        expect(score).toBeLessThanOrEqual(18);
+      }
     }
   });
 

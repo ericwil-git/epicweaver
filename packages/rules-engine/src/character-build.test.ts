@@ -7,6 +7,7 @@ import {
   MIN_ABILITY_SCORE,
   ROLL_METHODS,
   abilityModifier,
+  applyAncestry,
   assignAttributes,
   assignByPriority,
   rollAttributePool,
@@ -135,5 +136,41 @@ describe("character-build — attribute generation (3–18 scores)", () => {
 
   it("defaults to 4d6-drop-lowest", () => {
     expect(DEFAULT_ROLL_METHOD.id).toBe("standard_4d6");
+  });
+
+  it("applies ancestry adjustments and clamps to 3..18", () => {
+    const base = {
+      might: 12,
+      agility: 10,
+      endurance: 18,
+      intellect: 14,
+      insight: 10,
+      presence: 3,
+    };
+    const adjusted = applyAncestry(base, {
+      might: 2, // 12 -> 14
+      endurance: 2, // 18 -> stays 18 (clamped)
+      presence: -2, // 3 -> stays 3 (clamped at floor)
+      insight: -1, // 10 -> 9
+    });
+    expect(adjusted.might).toBe(14);
+    expect(adjusted.endurance).toBe(MAX_ABILITY_SCORE);
+    expect(adjusted.presence).toBe(MIN_ABILITY_SCORE);
+    expect(adjusted.insight).toBe(9);
+    // Untouched attributes are unchanged.
+    expect(adjusted.agility).toBe(10);
+    expect(adjusted.intellect).toBe(14);
+  });
+
+  it("ancestry with no modifiers leaves scores untouched", () => {
+    const base = {
+      might: 11,
+      agility: 12,
+      endurance: 13,
+      intellect: 9,
+      insight: 10,
+      presence: 8,
+    };
+    expect(applyAncestry(base, {})).toEqual(base);
   });
 });

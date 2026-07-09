@@ -7,6 +7,7 @@
 
 import { createRequire } from "node:module";
 import type {
+  Ancestry,
   Archetype,
   AttackDef,
   EncounterCreaturePlacement,
@@ -21,6 +22,7 @@ const require = createRequire(import.meta.url);
 
 const adventureJson = require("../ashes-of-old-watch/adventure.json") as AdventureFile;
 const archetypesJson = require("../ashes-of-old-watch/archetypes.json") as { archetypes: Archetype[] };
+const ancestriesJson = require("../ashes-of-old-watch/ancestries.json") as { ancestries: Ancestry[] };
 const creaturesJson = require("../ashes-of-old-watch/creatures.json") as { creatures: SeedCreature[] };
 const mapJson = require("../ashes-of-old-watch/map.json") as SeedMap;
 const encounterJson = require("../ashes-of-old-watch/encounter.json") as SeedEncounter;
@@ -78,6 +80,7 @@ export interface SeedEncounter {
 
 export const ashesAdventure: AdventureFile = adventureJson;
 export const ashesArchetypes: Archetype[] = archetypesJson.archetypes;
+export const ashesAncestries: Ancestry[] = ancestriesJson.ancestries;
 export const ashesCreatures: SeedCreature[] = creaturesJson.creatures;
 export const ashesMap: SeedMap = mapJson;
 export const ashesEncounter: SeedEncounter = encounterJson;

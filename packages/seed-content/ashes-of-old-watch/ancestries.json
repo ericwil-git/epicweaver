@@ -1,0 +1,93 @@
+{
+  "ancestries": [
+    {
+      "key": "human",
+      "name": "Human",
+      "description": "Restless and adaptable, humans master no single art but bend to any. Where others inherit their strengths, humans earn them.",
+      "attributeModifiers": {},
+      "size": "medium",
+      "traits": [
+        "Versatile — gain one extra trained skill",
+        "Ambitious — no ability penalties from lineage"
+      ]
+    },
+    {
+      "key": "high_elf",
+      "name": "High Elf",
+      "description": "Tower-born and long-lived, high elves study the weave of magic as others study a trade. Their bodies are slight, their minds vast.",
+      "attributeModifiers": { "intellect": 2, "endurance": -1 },
+      "movement": 6,
+      "size": "medium",
+      "traits": [
+        "Arcane Attunement — advantage vs. spell effects",
+        "Keen Senses",
+        "Trance — rest fully in four hours, never sleeps"
+      ]
+    },
+    {
+      "key": "wood_elf",
+      "name": "Wood Elf",
+      "description": "Green-cloaked wardens of the deep forest, wood elves run the canopy roads and vanish between the trees.",
+      "attributeModifiers": { "agility": 2, "might": -1 },
+      "movement": 7,
+      "size": "medium",
+      "traits": [
+        "Fleet of Foot — faster base movement",
+        "Mask of the Wild — hide even lightly obscured",
+        "Keen Senses"
+      ]
+    },
+    {
+      "key": "dark_elf",
+      "name": "Dark Elf",
+      "description": "Exiles of the underlands, dark elves are quick of hand and mind, and feared for the shadow-craft woven into their blood.",
+      "attributeModifiers": { "agility": 1, "intellect": 1, "presence": -1 },
+      "movement": 6,
+      "size": "medium",
+      "traits": [
+        "Superior Darkvision",
+        "Sunlight Sensitivity — disadvantage in bright light",
+        "Innate Shadowcraft — a minor darkness cantrip"
+      ]
+    },
+    {
+      "key": "dwarf",
+      "name": "Dwarf",
+      "description": "Stone-hearted and stubborn, dwarves endure what breaks others. Slow to move, slower still to fall.",
+      "attributeModifiers": { "endurance": 2, "agility": -1 },
+      "movement": 4,
+      "size": "medium",
+      "traits": [
+        "Stoneborn Resilience — advantage vs. exhaustion",
+        "Poison Resistance",
+        "Darkvision"
+      ]
+    },
+    {
+      "key": "hobbit",
+      "name": "Hobbit (Little Folk)",
+      "description": "Small, cheerful, and improbably lucky, the little folk are braver than their size suggests and harder to catch than a greased piglet.",
+      "attributeModifiers": { "agility": 2, "might": -1 },
+      "movement": 4,
+      "size": "small",
+      "traits": [
+        "Lucky — reroll a natural 1 once per scene",
+        "Brave — advantage vs. fear",
+        "Nimble — move through the space of larger creatures"
+      ]
+    },
+    {
+      "key": "pixie",
+      "name": "Pixie",
+      "description": "A hand-tall spark of glamour and wing-buzz, pixies flit above the fray. Frail as a dry leaf, but sharp-eyed and full of tricks.",
+      "attributeModifiers": { "insight": 2, "agility": 1, "might": -2, "endurance": -1 },
+      "movement": 5,
+      "size": "small",
+      "traits": [
+        "Flight — hover and fly at base movement",
+        "Innate Glamour — a minor illusion cantrip",
+        "Diminutive — hard to hit, but frail"
+      ]
+    }
+  ]
+}
