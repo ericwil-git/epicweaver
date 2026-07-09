@@ -36,6 +36,43 @@ export type AttributeName =
 
 export type AttributeBlock = Record<AttributeName, number>;
 
+/**
+ * A rolling method offered in character creation (data, not code). Lives here so
+ * both the rules-engine and the persisted creation draft share one contract.
+ */
+export interface RollMethod {
+  id: string;
+  label: string;
+  description: string;
+  /** Dice rolled per attribute. */
+  count: number;
+  /** Faces per die. */
+  faces: number;
+  /** Drop this many of the lowest dice before summing (e.g. 1 → best 3 of 4). */
+  dropLowest?: number;
+  /** Reroll any die at or below this value before dropping (e.g. reroll 1s). */
+  rerollAtOrBelow?: number;
+  /** Flat bonus added to each attribute after summing (e.g. +6 for a heroic floor). */
+  bonus?: number;
+  /**
+   * true → the player assigns rolled values to attributes; false → values are
+   * taken straight down the line in canonical order (grim, old-school).
+   */
+  assignable: boolean;
+}
+
+/** One rolled attribute value, with every die preserved for the reveal. */
+export interface AttributeRoll {
+  /** Every die kept for the roll (after any rerolls), in roll order. */
+  dice: number[];
+  /** The dice kept after dropping the lowest, ascending. */
+  kept: number[];
+  /** The flat method bonus added. */
+  bonus: number;
+  /** The final ability score, clamped to 3–18. */
+  total: number;
+}
+
 export type SkillTier = "untrained" | "trained" | "expert" | "master";
 
 export const SKILL_TIER_BONUS: Record<SkillTier, number> = {
@@ -436,6 +473,55 @@ export interface Ancestry {
   size?: "small" | "medium";
   /** Short flavor + mechanical traits granted by the lineage. */
   traits: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Character creation draft (§22 — guided/manual step-by-step build)
+// ---------------------------------------------------------------------------
+
+/** The ordered steps of character creation. "review" means ready to finalize. */
+export type DraftStep =
+  | "archetype"
+  | "attributes"
+  | "abilities"
+  | "ancestry"
+  | "name"
+  | "review";
+
+/**
+ * The in-progress selections of a character-creation draft, persisted per
+ * (session, participant) and finalized into a {@link Character}. Every field is
+ * optional because the draft is filled step by step; the guided flow may
+ * auto-resolve the fiddly ones (assignment, ability picks).
+ */
+export interface CharacterDraftData {
+  archetypeKey?: string;
+  rollMethodId?: string;
+  /** The rolled attribute pool — the source for manual assignment. */
+  pool?: AttributeRoll[];
+  /** Assigned scores (pre-ancestry); ancestry adjustments apply at finalize. */
+  attributes?: AttributeBlock;
+  ancestryKey?: string;
+  /** Ability-pick choices, keyed by choice-group id → chosen option ids. */
+  abilitySelections?: Record<string, string[]>;
+  name?: string;
+}
+
+/** A persisted character-creation draft. */
+export interface CharacterDraft {
+  id: Uuid;
+  sessionId: Uuid;
+  participantId: Uuid;
+  /** guided (auto-resolve) or manual (player decides everything). */
+  mode: CharacterBuildMode;
+  data: CharacterDraftData;
+}
+
+/** Where a draft stands: the next step to complete and what remains. */
+export interface CharacterDraftStatus {
+  step: DraftStep;
+  complete: boolean;
+  remaining: DraftStep[];
 }
 
 // ---------------------------------------------------------------------------

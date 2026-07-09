@@ -7,9 +7,14 @@ import type {
   JoinRequest,
   JoinResponse,
   AvailableCharactersResponse,
+  CharacterDraftResponse,
+  CharacterOptionsResponse,
+  FinalizeCharacterDraftRequest,
   RecruitCharacterRequest,
   SelectCharacterRequest,
   SelectCharacterResponse,
+  StartCharacterDraftRequest,
+  UpdateCharacterDraftRequest,
   UpdateCharacterNameRequest,
 } from "@epicweaver/shared-types";
 import {
@@ -19,6 +24,13 @@ import {
   selectCharacter,
   SessionError,
 } from "../orchestrator/session-service.js";
+import {
+  finalizeDraft,
+  getDraftStatus,
+  listCharacterOptions,
+  startDraft,
+  updateDraft,
+} from "../orchestrator/character-draft-service.js";
 import {
   getCharacter,
   updateCharacterName,
@@ -130,6 +142,89 @@ export async function joinRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(404).send({ error: "not_found", message: "Character not found" });
       }
       return reply.send({ character });
+    },
+  );
+
+  // ---- Character creation draft (guided/manual step-by-step build) ----
+
+  // The catalogs a creation flow picks from.
+  app.get<{ Params: { sessionId: string } }>(
+    "/api/sessions/:sessionId/character-options",
+    async (_req, reply) => {
+      const options: CharacterOptionsResponse = listCharacterOptions();
+      return reply.send(options);
+    },
+  );
+
+  // Start (or fetch) this participant's draft.
+  app.post<{ Params: { sessionId: string }; Body: StartCharacterDraftRequest }>(
+    "/api/sessions/:sessionId/characters/draft",
+    async (req, reply) => {
+      const { participantId } = req.body;
+      if (!participantId) {
+        return reply.code(400).send({ error: "bad_request", message: "participantId required" });
+      }
+      try {
+        const result = await startDraft(req.params.sessionId, participantId);
+        const response: CharacterDraftResponse = result;
+        return reply.code(201).send(response);
+      } catch (err) {
+        return handleError(reply, err);
+      }
+    },
+  );
+
+  // Fetch the current draft.
+  app.get<{ Params: { sessionId: string }; Querystring: { participantId?: string } }>(
+    "/api/sessions/:sessionId/characters/draft",
+    async (req, reply) => {
+      const participantId = req.query.participantId;
+      if (!participantId) {
+        return reply.code(400).send({ error: "bad_request", message: "participantId required" });
+      }
+      try {
+        const result = await getDraftStatus(req.params.sessionId, participantId);
+        const response: CharacterDraftResponse = result;
+        return reply.send(response);
+      } catch (err) {
+        return handleError(reply, err);
+      }
+    },
+  );
+
+  // Apply a partial update (choose archetype, roll, assign, ancestry, picks, name).
+  app.patch<{ Params: { sessionId: string }; Body: UpdateCharacterDraftRequest }>(
+    "/api/sessions/:sessionId/characters/draft",
+    async (req, reply) => {
+      const { participantId, ...update } = req.body;
+      if (!participantId) {
+        return reply.code(400).send({ error: "bad_request", message: "participantId required" });
+      }
+      try {
+        const result = await updateDraft(req.params.sessionId, participantId, update);
+        const response: CharacterDraftResponse = result;
+        return reply.send(response);
+      } catch (err) {
+        return handleError(reply, err);
+      }
+    },
+  );
+
+  // Finalize the draft into a persisted character.
+  app.post<{ Params: { sessionId: string }; Body: FinalizeCharacterDraftRequest }>(
+    "/api/sessions/:sessionId/characters/draft/finalize",
+    async (req, reply) => {
+      const { participantId, name } = req.body;
+      if (!participantId) {
+        return reply.code(400).send({ error: "bad_request", message: "participantId required" });
+      }
+      try {
+        const character = await finalizeDraft(req.params.sessionId, participantId, name);
+        const response: SelectCharacterResponse = { character };
+        return reply.code(201).send(response);
+      } catch (err) {
+        return handleError(reply, err);
+      }
     },
   );
 }

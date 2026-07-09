@@ -13,8 +13,11 @@
  * larger-than-life). Methods are data, not code — add or tune freely.
  */
 
-import type { AttributeBlock, AttributeName } from "@epicweaver/shared-types";
+import type { AttributeBlock, AttributeName, AttributeRoll, RollMethod } from "@epicweaver/shared-types";
 import type { Rng } from "./rng.js";
+
+// Re-export the shared creation contracts so existing importers keep working.
+export type { AttributeRoll, RollMethod };
 
 /** The six attributes, in canonical order. */
 export const ATTRIBUTE_NAMES: readonly AttributeName[] = [
@@ -37,28 +40,6 @@ export const MAX_ABILITY_SCORE = 18;
  */
 export function abilityModifier(score: number): number {
   return Math.floor((score - 10) / 2);
-}
-
-/** A rolling method offered in the creation flow. Data, not code. */
-export interface RollMethod {
-  id: string;
-  label: string;
-  description: string;
-  /** Dice rolled per attribute. */
-  count: number;
-  /** Faces per die. */
-  faces: number;
-  /** Drop this many of the lowest dice before summing (e.g. 1 → best 3 of 4). */
-  dropLowest?: number;
-  /** Reroll any die at or below this value before dropping (e.g. reroll 1s). */
-  rerollAtOrBelow?: number;
-  /** Flat bonus added to each attribute after summing (e.g. +6 for a heroic floor). */
-  bonus?: number;
-  /**
-   * true → the player assigns rolled values to attributes; false → values are
-   * taken straight down the line in canonical order (grim, old-school).
-   */
-  assignable: boolean;
 }
 
 /** The old-school menu, from grim to larger-than-life. */
@@ -107,18 +88,6 @@ export const ROLL_METHODS: Record<string, RollMethod> = {
 
 /** Default: the familiar 4d6-drop-lowest. */
 export const DEFAULT_ROLL_METHOD: RollMethod = ROLL_METHODS.standard_4d6!;
-
-/** One rolled attribute value, with every die preserved for the reveal. */
-export interface AttributeRoll {
-  /** Every die kept for the roll (after any rerolls), in roll order. */
-  dice: number[];
-  /** The dice kept after dropping the lowest, ascending. */
-  kept: number[];
-  /** The flat method bonus added. */
-  bonus: number;
-  /** The final ability score, clamped to 3–18. */
-  total: number;
-}
 
 /** Roll a single attribute value using `method`. */
 export function rollAttributeValue(

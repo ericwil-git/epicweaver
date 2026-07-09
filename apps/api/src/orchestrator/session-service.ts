@@ -339,3 +339,5 @@ async function resolveCampaignId(adventureId: string): Promise<string> {
   if (!row) throw new SessionError("Adventure not found", 404);
   return row.campaign_id;
 }
+
+export { resolveCampaignId };

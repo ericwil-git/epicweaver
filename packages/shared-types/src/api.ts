@@ -4,9 +4,15 @@
 
 import type {
   Adventure,
+  Ancestry,
+  Archetype,
+  AttributeName,
   Campaign,
   Character,
+  CharacterDraft,
+  CharacterDraftStatus,
   ParticipantSession,
+  RollMethod,
   SafetyProfile,
   Session,
   SessionSummary,
@@ -97,6 +103,50 @@ export interface AvailableCharactersResponse {
 
 export interface UpdateCharacterNameRequest {
   name: string;
+}
+
+// ---- Character creation draft (guided/manual step-by-step build) ----
+
+/** The catalogs a creation flow picks from. */
+export interface CharacterOptionsResponse {
+  archetypes: Archetype[];
+  ancestries: Ancestry[];
+  rollMethods: RollMethod[];
+}
+
+/** Start (or fetch) this participant's draft. */
+export interface StartCharacterDraftRequest {
+  participantId: Uuid;
+}
+
+/**
+ * A partial update to a draft. Any subset of fields may be sent; the server
+ * validates each against the catalogs and reports the next step.
+ */
+export interface UpdateCharacterDraftRequest {
+  participantId: Uuid;
+  archetypeKey?: string;
+  rollMethodId?: string;
+  /** Ask the server to (re)roll the attribute pool with the selected method. */
+  roll?: boolean;
+  /** Deterministic seed for the roll (tests/replay); omit for a fresh roll. */
+  rollSeed?: number;
+  /** Manual assignment: the attribute that receives pool[i]. */
+  assignmentOrder?: AttributeName[];
+  ancestryKey?: string;
+  /** Ability-pick choices, keyed by choice-group id → chosen option ids. */
+  abilitySelections?: Record<string, string[]>;
+  name?: string;
+}
+
+export interface FinalizeCharacterDraftRequest {
+  participantId: Uuid;
+  name?: string;
+}
+
+export interface CharacterDraftResponse {
+  draft: CharacterDraft;
+  status: CharacterDraftStatus;
 }
 
 // ---- Combat (initiative & turn tracker) ----
