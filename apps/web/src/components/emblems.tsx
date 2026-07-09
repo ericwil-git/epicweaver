@@ -197,3 +197,11 @@ export function AncestryEmblem({ k }: { k?: string }) {
     </Badge>
   );
 }
+
+/** The crest accent colour for a key — used to theme card glows per choice. */
+export function archetypeAccent(k?: string): string {
+  return (k && ARCHETYPE_ACCENT[k]) || "#e8a04c";
+}
+export function ancestryAccent(k?: string): string {
+  return (k && ANCESTRY_ACCENT[k]) || "#e8a04c";
+}

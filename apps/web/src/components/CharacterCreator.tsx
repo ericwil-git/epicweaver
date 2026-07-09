@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type {
   AbilityChoiceGroup,
   Ancestry,
@@ -15,7 +15,12 @@ import type {
 import { api, ApiClientError } from "../lib/api-client.js";
 import { ARCHETYPES } from "../lib/archetypes.js";
 import { Carousel } from "./Carousel.js";
-import { AncestryEmblem, ArchetypeEmblem } from "./emblems.js";
+import {
+  AncestryEmblem,
+  ArchetypeEmblem,
+  ancestryAccent,
+  archetypeAccent,
+} from "./emblems.js";
 
 const ATTR_NAMES: AttributeName[] = [
   "might",
@@ -426,7 +431,7 @@ function StepBar({
 
 function ArchetypeCard({ archetype }: { archetype: Archetype }) {
   return (
-    <div className="choice-card">
+    <div className="choice-card" style={{ "--crest": archetypeAccent(archetype.key) } as CSSProperties}>
       <div className="emblem art">
         <ArchetypeEmblem k={archetype.key} />
       </div>
@@ -445,7 +450,7 @@ function ArchetypeCard({ archetype }: { archetype: Archetype }) {
 function AncestryCard({ ancestry }: { ancestry: Ancestry }) {
   const mods = Object.entries(ancestry.attributeModifiers) as [AttributeName, number][];
   return (
-    <div className="choice-card">
+    <div className="choice-card" style={{ "--crest": ancestryAccent(ancestry.key) } as CSSProperties}>
       <div className="emblem art">
         <AncestryEmblem k={ancestry.key} />
       </div>

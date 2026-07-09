@@ -560,22 +560,27 @@ input {
   scroll-snap-align: center;
   flex: 0 0 80%;
   max-width: 80%;
-  background: linear-gradient(160deg, #241a15, #1a1210);
+  background: linear-gradient(160deg, #2a1e18, #17100e);
   border: 1px solid #4a3a30;
   border-radius: 16px;
   padding: 1rem;
   color: var(--text);
   text-align: center;
   position: relative;
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transform: scale(0.93);
+  opacity: 0.78;
+  transition: transform 0.22s ease, opacity 0.22s ease, border-color 0.18s ease,
+    box-shadow 0.18s ease;
   cursor: pointer;
 }
 .carousel-card.focused {
-  transform: translateY(-4px);
+  transform: scale(1);
+  opacity: 1;
 }
 .carousel-card.selected {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent) inset, 0 6px 22px rgba(232, 160, 76, 0.18);
+  box-shadow: 0 0 0 1px var(--accent) inset, 0 8px 26px rgba(232, 160, 76, 0.2);
 }
 .carousel-check {
   position: absolute;
@@ -634,6 +639,31 @@ input {
   flex-direction: column;
   align-items: center;
   gap: 0.4rem;
+  position: relative;
+  z-index: 0;
+}
+/* Per-crest coloured glow behind the emblem (the accent rides on --crest). */
+.choice-card::before {
+  content: "";
+  position: absolute;
+  inset: -0.9rem -0.4rem auto;
+  height: 6rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--crest, #e8a04c) 30%, transparent),
+    transparent 62%
+  );
+  opacity: 0.35;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  z-index: -1;
+}
+.carousel-card.focused .choice-card::before {
+  opacity: 0.7;
+}
+.carousel-card.selected .choice-card::before {
+  opacity: 1;
 }
 .emblem {
   width: 3.4rem;
@@ -862,4 +892,42 @@ select {
 .review-head strong {
   color: var(--accent);
   font-size: 1.2rem;
+}
+
+/* --- Crest animation (focus float, selection pop + glow) --------------- */
+@keyframes crest-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes crest-pop {
+  0% { transform: scale(0.6) rotate(-8deg); }
+  55% { transform: scale(1.14) rotate(3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes crest-glow {
+  0%, 100% {
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35))
+      drop-shadow(0 0 3px color-mix(in srgb, var(--crest, #e8a04c) 55%, transparent));
+  }
+  50% {
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35))
+      drop-shadow(0 0 11px var(--crest, #e8a04c));
+  }
+}
+/* Focused (but not yet chosen) crest gently floats. */
+.carousel-card.focused:not(.selected) .emblem.art {
+  animation: crest-float 3.2s ease-in-out infinite;
+}
+/* The chosen crest pops in, then keeps a soft accent glow. */
+.carousel-card.selected .emblem.art {
+  animation: crest-pop 0.5s ease-out, crest-glow 2.6s ease-in-out 0.5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel-card,
+  .carousel-card .emblem.art,
+  .carousel-card .choice-card::before {
+    animation: none !important;
+    transition: none !important;
+  }
 }
