@@ -197,14 +197,11 @@ export function PlayerRoute() {
 
   function sendUtterance() {
     if (!sessionId || !utterance.trim()) return;
-    // Combat is turn-based and resolved via the Attack buttons; block free-form
-    // actions so players can't act out of order.
-    if (combat?.active) {
-      setTurnError(
-        isMyTurn
-          ? "It's your turn — tap a foe above to attack."
-          : `⏳ Not your turn — wait for ${activeName}.`,
-      );
+    // Combat is turn-based. Keep turn order, but let the ACTIVE hero type or
+    // speak a creative action (the Attack buttons remain the quick mechanical
+    // path). Only block when it isn't this player's turn.
+    if (combat?.active && !isMyTurn) {
+      setTurnError(`⏳ Not your turn — wait for ${activeName}.`);
       return;
     }
     clientRef.current?.send({
