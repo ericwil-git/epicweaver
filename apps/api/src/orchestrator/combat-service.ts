@@ -70,8 +70,22 @@ import { awardExperience } from "./character-progression-service.js";
 /** Fallback enemy cap when a profile omits one. */
 const MAX_ENEMIES = 3;
 
-/** XP granted to each hero per foe defeated when an encounter is won. */
-const VICTORY_XP_PER_FOE = 50;
+/** XP a defeated foe is worth per point of its (scaled) max HP. */
+const VICTORY_XP_PER_CREATURE_HP = 4;
+/** Floor so even a trivial foe grants a small, satisfying reward. */
+const MIN_CREATURE_XP = 20;
+
+/**
+ * XP a single foe is worth, scaled by its toughness. Using max HP means the
+ * enemy-scaling dial (tier / hpMultiplier) automatically feeds progression:
+ * beefier foes are worth more.
+ */
+export function creatureXpReward(maxHp: number): number {
+  return Math.max(
+    MIN_CREATURE_XP,
+    Math.round(Math.max(0, maxHp) * VICTORY_XP_PER_CREATURE_HP),
+  );
+}
 
 /** Shared RNG for initiative and attack rolls. */
 const rng = new CryptoRng();
@@ -146,17 +160,21 @@ const livingCreatures = (roster: Map<string, Combatant>) =>
 
 /**
  * Reward the party for winning an encounter: every hero who was in the fight
- * earns XP scaled by the number of foes. Whether that levels them up is the
- * progression dial's call (handled by the progression service, which also
- * broadcasts sheet updates + level-up reveals). Best-effort: a failed grant
- * never blocks the victory.
+ * earns XP scaled by the foes they beat (tougher foes are worth more). Whether
+ * that levels them up is the progression dial's call (handled by the progression
+ * service, which also broadcasts sheet updates + level-up reveals). Best-effort:
+ * a failed grant never blocks the victory.
  */
 async function awardVictoryXp(
   sessionId: string,
   roster: Map<string, Combatant>,
 ): Promise<void> {
-  const foes = [...roster.values()].filter((c) => c.kind === "creature").length;
-  const amount = Math.max(1, foes) * VICTORY_XP_PER_FOE;
+  const creatures = [...roster.values()].filter((c) => c.kind === "creature");
+  const amount = creatures.reduce(
+    (sum, c) => sum + creatureXpReward(c.maxHp),
+    0,
+  );
+  if (amount <= 0) return;
   const heroes = [...roster.values()].filter((c) => c.kind === "character");
   for (const hero of heroes) {
     try {
