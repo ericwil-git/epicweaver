@@ -15,6 +15,7 @@ import type {
 import { api, ApiClientError } from "../lib/api-client.js";
 import { ARCHETYPES } from "../lib/archetypes.js";
 import { Carousel } from "./Carousel.js";
+import { AncestryEmblem, ArchetypeEmblem } from "./emblems.js";
 
 const ATTR_NAMES: AttributeName[] = [
   "might",
@@ -34,25 +35,7 @@ const ATTR_ABBR: Record<AttributeName, string> = {
   presence: "PRE",
 };
 
-/** Placeholder emblems — the seam where artwork will land in the rich end state. */
-const ARCHETYPE_EMBLEM: Record<string, string> = {
-  guardian: "🛡️",
-  ember_adept: "🔥",
-  frost_adept: "❄️",
-  ranger: "🏹",
-  shadow_scout: "🗡️",
-  rogue: "🎭",
-  warden: "🌿",
-};
-const ANCESTRY_EMBLEM: Record<string, string> = {
-  human: "🧑",
-  high_elf: "✨",
-  wood_elf: "🍃",
-  dark_elf: "🌙",
-  dwarf: "⛏️",
-  hobbit: "🍀",
-  pixie: "🧚",
-};
+/** Placeholder emblems have graduated to vector crests in ./emblems. */
 
 const ARCH_BLURB = new Map(ARCHETYPES.map((a) => [a.key, a.blurb]));
 
@@ -444,7 +427,9 @@ function StepBar({
 function ArchetypeCard({ archetype }: { archetype: Archetype }) {
   return (
     <div className="choice-card">
-      <div className="emblem">{ARCHETYPE_EMBLEM[archetype.key] ?? "⚔️"}</div>
+      <div className="emblem art">
+        <ArchetypeEmblem k={archetype.key} />
+      </div>
       <strong className="choice-name">{archetype.name}</strong>
       <span className="choice-blurb">{ARCH_BLURB.get(archetype.key) ?? ""}</span>
       <div className="stat-chips">
@@ -461,7 +446,9 @@ function AncestryCard({ ancestry }: { ancestry: Ancestry }) {
   const mods = Object.entries(ancestry.attributeModifiers) as [AttributeName, number][];
   return (
     <div className="choice-card">
-      <div className="emblem">{ANCESTRY_EMBLEM[ancestry.key] ?? "🌍"}</div>
+      <div className="emblem art">
+        <AncestryEmblem k={ancestry.key} />
+      </div>
       <strong className="choice-name">{ancestry.name}</strong>
       <span className="choice-blurb">{ancestry.description}</span>
       <div className="stat-chips">
@@ -561,11 +548,16 @@ function ReviewStep({
     <div className="step review">
       <h2>Meet {name || "your hero"}</h2>
       <div className="review-head">
-        <span className="emblem lg">{ARCHETYPE_EMBLEM[archetype?.key ?? ""] ?? "⚔️"}</span>
+        <span className="emblem art lg">
+          <ArchetypeEmblem k={archetype?.key} />
+        </span>
         <div>
           <strong>{archetype?.name}</strong>
-          <span className="hint">
-            {ANCESTRY_EMBLEM[ancestry?.key ?? ""]} {ancestry?.name}
+          <span className="review-lineage">
+            <span className="emblem art sm">
+              <AncestryEmblem k={ancestry?.key} />
+            </span>
+            {ancestry?.name}
           </span>
         </div>
       </div>
