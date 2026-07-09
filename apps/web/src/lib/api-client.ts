@@ -10,6 +10,7 @@ import type {
   CharacterDraftResponse,
   CharacterOptionsResponse,
   CharacterProgressionResponse,
+  CombatActionOutcome,
   CombatActionResponse,
   CombatView,
   CreateCampaignResponse,
@@ -22,6 +23,8 @@ import type {
   SessionSnapshot,
   StartSessionResponse,
   UpdateCharacterDraftRequest,
+  UseActionRequest,
+  UseActionResponse,
 } from "@epicweaver/shared-types";
 
 async function request<T>(
@@ -177,6 +180,17 @@ export const api = {
       { method: "POST", body: JSON.stringify({ attackerId, targetId }) },
     );
     return r.result ?? null;
+  },
+
+  async useAction(
+    sessionId: string,
+    req: UseActionRequest,
+  ): Promise<CombatActionOutcome> {
+    const r = await request<UseActionResponse>(
+      `/api/sessions/${sessionId}/combat/action`,
+      { method: "POST", body: JSON.stringify(req) },
+    );
+    return r.outcome;
   },
 
   async endCombat(sessionId: string): Promise<CombatView> {

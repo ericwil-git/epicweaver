@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import type { AttackOutcome } from "@epicweaver/shared-types";
 import { useClientState, store } from "../lib/state-store.js";
 import { useRealtime } from "../lib/useRealtime.js";
-import { api, ApiClientError } from "../lib/api-client.js";
+import { api } from "../lib/api-client.js";
 import { xpBarView } from "../lib/xp.js";
 import { startPtt, transcribe, playWhisperCue, startBrowserStt, sttBackendLikelyUnavailable, type PttRecorder, type BrowserSttSession } from "../lib/audio.js";
 import { DicePanel } from "../components/DicePanel.js";
 import { DMControls } from "../components/DMControls.js";
+import { CombatActions } from "../components/CombatActions.js";
 
 /**
  * Player phone terminal (§20.2). Character sheet, dice, action buttons, private
@@ -47,33 +47,9 @@ export function PlayerRoute() {
   const [uiMode, setUiMode] = useState<"simple" | "tactical">("simple");
   const [recording, setRecording] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
-  const [attackBusy, setAttackBusy] = useState(false);
-  const [lastHit, setLastHit] = useState<AttackOutcome | null>(null);
   const [turnError, setTurnError] = useState<string | null>(null);
   const recorderRef = useRef<PttRecorder | null>(null);
   const sttRef = useRef<BrowserSttSession | null>(null);
-
-  async function doAttack(targetId: string) {
-    if (!sessionId || !mine) return;
-    setAttackBusy(true);
-    try {
-      const outcome = await api.attack(sessionId, mine.id, targetId);
-      if (outcome) setLastHit(outcome);
-    } catch (e) {
-      setTurnError(
-        e instanceof ApiClientError ? e.message : "Couldn't attack — try again.",
-      );
-    } finally {
-      setAttackBusy(false);
-    }
-  }
-
-  function hitText(o: AttackOutcome): string {
-    if (!o.hit) return `You missed ${o.targetName}.`;
-    const crit = o.critical ? " (critical!)" : "";
-    const fell = o.targetDefeated ? ` — ${o.targetName} falls!` : "";
-    return `💥 You hit ${o.targetName} for ${o.damage}${crit}!${fell}`;
-  }
 
   // Play an audible cue when a new private whisper arrives.
   const prevWhisperCount = useRef(privateMessages.length);
@@ -264,29 +240,12 @@ export function PlayerRoute() {
       )}
 
       {isMyTurn && mine && (
-        <section className="attack-panel">
-          <h3>Attack a foe</h3>
-          <div className="foe-list">
-            {combat!.order
-              .filter((a) => a.kind === "creature" && !a.defeated)
-              .map((foe) => (
-                <button
-                  key={foe.actorId}
-                  type="button"
-                  disabled={attackBusy}
-                  onClick={() => void doAttack(foe.actorId)}
-                >
-                  ⚔️ {foe.name}{" "}
-                  <span className="foe-hp">
-                    {foe.currentHp}/{foe.maxHp}
-                  </span>
-                </button>
-              ))}
-            {combat!.order.filter((a) => a.kind === "creature" && !a.defeated)
-              .length === 0 && <p className="hint">No foes remain.</p>}
-          </div>
-          {lastHit && <p className="hit-result">{hitText(lastHit)}</p>}
-        </section>
+        <CombatActions
+          sessionId={sessionId}
+          me={mine}
+          combat={combat!}
+          onError={setTurnError}
+        />
       )}
 
       {mine && (
