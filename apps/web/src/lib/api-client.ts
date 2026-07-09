@@ -7,6 +7,8 @@ import type {
   AttackOutcome,
   Campaign,
   Character,
+  CharacterDraftResponse,
+  CharacterOptionsResponse,
   CombatActionResponse,
   CombatView,
   CreateCampaignResponse,
@@ -18,6 +20,7 @@ import type {
   SessionListItem,
   SessionSnapshot,
   StartSessionResponse,
+  UpdateCharacterDraftRequest,
 } from "@epicweaver/shared-types";
 
 async function request<T>(
@@ -195,6 +198,51 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ participantId, archetypeKey, name }),
       },
+    );
+    return r.character;
+  },
+
+  // ---- Character creation draft (guided/manual step-by-step build) ----
+
+  /** The catalogs the creation flow browses (archetypes, ancestries, methods). */
+  async characterOptions(sessionId: string): Promise<CharacterOptionsResponse> {
+    return request<CharacterOptionsResponse>(
+      `/api/sessions/${sessionId}/character-options`,
+    );
+  },
+
+  /** Start (or fetch) this participant's draft; mode comes from the RulesProfile. */
+  async startDraft(
+    sessionId: string,
+    participantId: string,
+  ): Promise<CharacterDraftResponse> {
+    return request<CharacterDraftResponse>(
+      `/api/sessions/${sessionId}/characters/draft`,
+      { method: "POST", body: JSON.stringify({ participantId }) },
+    );
+  },
+
+  /** Apply a partial update (archetype, roll/assign, abilities, ancestry, name). */
+  async updateDraft(
+    sessionId: string,
+    participantId: string,
+    patch: Omit<UpdateCharacterDraftRequest, "participantId">,
+  ): Promise<CharacterDraftResponse> {
+    return request<CharacterDraftResponse>(
+      `/api/sessions/${sessionId}/characters/draft`,
+      { method: "PATCH", body: JSON.stringify({ participantId, ...patch }) },
+    );
+  },
+
+  /** Finalize the draft into a persisted character. */
+  async finalizeDraft(
+    sessionId: string,
+    participantId: string,
+    name?: string,
+  ): Promise<Character> {
+    const r = await request<SelectCharacterResponse>(
+      `/api/sessions/${sessionId}/characters/draft/finalize`,
+      { method: "POST", body: JSON.stringify({ participantId, name }) },
     );
     return r.character;
   },

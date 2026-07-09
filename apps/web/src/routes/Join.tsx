@@ -2,12 +2,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiClientError } from "../lib/api-client.js";
 import { getClientId } from "../lib/client-id.js";
-import { ARCHETYPES } from "../lib/archetypes.js";
+import { CharacterCreator } from "../components/CharacterCreator.js";
 
 type Step = "room" | "character";
 
 /**
- * Player join screen (§20.2): room code → nickname → character select.
+ * Player join screen (§20.2): room code → nickname → guided character creation.
  * On success, navigates to the player terminal for the session.
  */
 export function JoinRoute() {
@@ -39,18 +39,11 @@ export function JoinRoute() {
     }
   }
 
-  async function pickArchetype(archetypeKey: string) {
+  function goToPlayer() {
     if (!joined) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await api.selectCharacter(joined.sessionId, joined.participantId, archetypeKey, nickname.trim());
-      navigate(`/player/${joined.sessionId}?room=${roomCode.trim().toUpperCase()}&nick=${encodeURIComponent(nickname.trim())}`);
-    } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Could not select character");
-    } finally {
-      setBusy(false);
-    }
+    navigate(
+      `/player/${joined.sessionId}?room=${roomCode.trim().toUpperCase()}&nick=${encodeURIComponent(nickname.trim())}`,
+    );
   }
 
   return (
@@ -84,25 +77,13 @@ export function JoinRoute() {
         </form>
       )}
 
-      {step === "character" && (
-        <section className="panel">
-          <h2>Choose your hero</h2>
-          <div className="archetypes">
-            {ARCHETYPES.map((a) => (
-              <button
-                key={a.key}
-                type="button"
-                className="archetype-card"
-                onClick={() => pickArchetype(a.key)}
-                disabled={busy}
-              >
-                <strong>{a.name}</strong>
-                <span>{a.blurb}</span>
-              </button>
-            ))}
-          </div>
-          {error && <p className="error">{error}</p>}
-        </section>
+      {step === "character" && joined && (
+        <CharacterCreator
+          sessionId={joined.sessionId}
+          participantId={joined.participantId}
+          defaultName={nickname.trim()}
+          onCreated={goToPlayer}
+        />
       )}
     </main>
   );
