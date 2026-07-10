@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EpicWeaver · Dark-Gothic Ornate Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Cinzel+Decorative:wght@700;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=EB+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { color-scheme: dark; }
+  body {
+    font-family: "EB Garamond", Georgia, serif;
+    background:
+      radial-gradient(1000px 700px at 50% -10%, #241a10, #0b0805 60%, #060403);
+    color: #e8dcc2; min-height: 100vh; padding: 30px 16px 70px;
+    display: flex; flex-direction: column; align-items: center; gap: 22px;
+  }
+  .head { text-align: center; max-width: 780px; }
+  .head .kicker { letter-spacing: .38em; text-transform: uppercase; font-size: 11px; color: #c9a44c; font-weight: 700; }
+  .head h1 { font-family: "Cinzel Decorative", serif; font-weight: 700; font-size: clamp(24px,4vw,38px); margin: 8px 0; color: #f0d999; text-shadow: 0 2px 20px rgba(201,164,76,.35); }
+  .head p { color: #b7a785; font-size: 14px; line-height: 1.65; }
+
+  .stage { display: flex; flex-wrap: wrap; gap: 40px 30px; justify-content: center; align-items: flex-start; max-width: 1320px; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 13px; width: 390px; }
+  .cap h2 { font-family: "Cinzel", serif; font-size: 19px; font-weight: 700; color: #e9cf90; text-align: center; }
+  .cap .tag { color: #b7a785; font-size: 13px; text-align: center; margin-top: 2px; }
+
+  /* ---------- palette ---------- */
+  .phone {
+    --gold: #c9a44c; --gold-hi: #f4dd93; --gold-dk: #7a5e23;
+    --ink: #e8dcc2; --muted: #a3906a; --bg: #0a0705; --panel: #140f0a; --panel-2: #1b140d;
+    --line: rgba(201,164,76,.35);
+    --ember:#e0562e; --frost:#4aa8e0; --storm:#8b7bf0; --verdant:#5fbf6a; --gloom:#7a5aa8; --radiance:#e6cf7a;
+    width: 390px; height: 832px; border-radius: 46px; padding: 12px; position: relative;
+    background: linear-gradient(160deg, #2a231a, #0c0906);
+    box-shadow: 0 34px 70px -22px rgba(0,0,0,.85), 0 0 0 2px rgba(201,164,76,.12) inset;
+  }
+  .screen {
+    width: 100%; height: 100%; border-radius: 36px; overflow: hidden; position: relative;
+    display: flex; flex-direction: column; background: var(--bg);
+    background-image:
+      radial-gradient(520px 360px at 50% 0%, rgba(201,164,76,.10), transparent 62%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.03'/%3E%3C/svg%3E");
+  }
+  .notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 128px; height: 26px; background: #000; border-radius: 0 0 16px 16px; z-index: 60; }
+
+  /* gold ornate frame helper */
+  .ornate { position: relative; border: 1.5px solid var(--gold); border-radius: 10px;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    box-shadow: 0 0 0 1px rgba(0,0,0,.6) inset, 0 0 0 3px rgba(201,164,76,.10); }
+  .ornate::before, .ornate::after { content: "❖"; position: absolute; color: var(--gold); font-size: 11px; opacity: .9; }
+  .ornate::before { top: -8px; left: 50%; transform: translateX(-50%); background: var(--bg); padding: 0 5px; }
+  .ornate::after { bottom: -8px; left: 50%; transform: translateX(-50%); background: var(--bg); padding: 0 5px; }
+
+  /* top bar */
+  .topbar { display: flex; align-items: center; gap: 6px; padding: 34px 12px 8px; }
+  .gbtn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--gold-hi); display: grid; place-items: center; font-size: 15px; cursor: pointer; flex: 0 0 auto; }
+  .res { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 999px; background: rgba(0,0,0,.4); padding: 3px 9px 3px 4px; font-family: "Cinzel", serif; font-weight: 600; font-size: 11px; color: var(--gold-hi); }
+  .res .g { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; background: radial-gradient(circle at 35% 30%, var(--gold-hi), var(--gold-dk)); }
+  .spacer { flex: 1; }
+
+  /* location ribbon */
+  .ribbon { text-align: center; font-family: "Cinzel", serif; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 2px 0 8px; }
+  .ribbon b { color: var(--gold-hi); font-weight: 700; }
+
+  .body { flex: 1; overflow-y: auto; padding: 4px 14px 8px; scrollbar-width: thin; }
+  .body::-webkit-scrollbar { width: 5px; } .body::-webkit-scrollbar-thumb { background: var(--gold-dk); border-radius: 4px; }
+
+  .heading { font-family: "Cinzel", serif; text-align: center; color: var(--gold-hi); font-size: 14px; letter-spacing: .1em; margin: 6px 0 12px; text-shadow: 0 1px 10px rgba(201,164,76,.3); }
+  .heading small { display: block; font-family: "EB Garamond"; font-style: italic; font-size: 12px; color: var(--muted); letter-spacing: 0; text-transform: none; margin-top: 2px; }
+
+  /* portrait */
+  .portrait { position: relative; margin: 6px auto 0; width: 210px; aspect-ratio: 3/3.4; }
+  .portrait .frame { position: absolute; inset: 0; border-radius: 14px; overflow: hidden;
+    background: radial-gradient(120% 80% at 50% 12%, #3a2c1a, #171009 70%); border: 2px solid var(--gold);
+    box-shadow: 0 0 0 4px rgba(0,0,0,.6), 0 0 26px -6px rgba(201,164,76,.5); }
+  .portrait .glyph { position: absolute; inset: 0; display: grid; place-items: center; font-size: 116px; filter: drop-shadow(0 12px 26px rgba(0,0,0,.6)); }
+  .portrait .corner { position: absolute; width: 20px; height: 20px; color: var(--gold-hi); font-size: 18px; z-index: 2; }
+  .portrait .c1 { top: -6px; left: -6px; } .portrait .c2 { top: -6px; right: -6px; }
+  .portrait .c3 { bottom: -6px; left: -6px; } .portrait .c4 { bottom: -6px; right: -6px; }
+  .nameplate { margin: 14px auto 0; max-width: 260px; text-align: center; padding: 6px 14px; }
+  .nameplate .nm { font-family: "Cinzel Decorative", serif; font-weight: 700; font-size: 17px; color: var(--gold-hi); }
+  .nameplate .sub { font-style: italic; font-size: 12.5px; color: var(--muted); }
+
+  /* stat lines */
+  .stats { margin-top: 14px; }
+  .statline { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid rgba(201,164,76,.14); }
+  .statline .si { color: var(--gold); width: 18px; text-align: center; }
+  .statline .sn { font-family: "Cinzel", serif; font-size: 12.5px; color: var(--ink); letter-spacing: .04em; }
+  .statline .sv { margin-left: auto; font-family: "Cinzel", serif; font-weight: 700; color: var(--gold-hi); }
+  .statline .sp { color: #7fd39a; font-weight: 600; font-size: 12px; min-width: 40px; text-align: right; }
+  .power { text-align: center; margin-top: 14px; }
+  .power .pl { font-family: "Cinzel"; font-size: 10px; letter-spacing: .28em; text-transform: uppercase; color: var(--muted); }
+  .power .pv { font-family: "Cinzel Decorative", serif; font-weight: 900; font-size: 30px; color: var(--gold-hi); text-shadow: 0 0 22px rgba(201,164,76,.5); }
+
+  /* gear ring (circular slots) */
+  .gearlab { font-family: "Cinzel"; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); text-align: center; margin: 16px 0 10px; }
+  .gearring { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; justify-items: center; }
+  .gslot { position: relative; width: 66px; height: 66px; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #2a1f12, #120c07); border: 2px solid var(--gold); display: grid; place-items: center; font-size: 26px; cursor: pointer; box-shadow: 0 0 0 3px rgba(0,0,0,.6), 0 0 16px -6px rgba(201,164,76,.5); transition: .15s; }
+  .gslot:hover { transform: translateY(-2px); box-shadow: 0 0 0 3px rgba(0,0,0,.6), 0 0 20px -3px var(--gold); }
+  .gslot.empty { color: #5a4a30; border-style: dashed; border-color: var(--gold-dk); }
+  .gslot .pip { position: absolute; right: -4px; bottom: -2px; background: var(--bg); border: 1px solid var(--gold); color: var(--gold-hi); font-family: "Cinzel"; font-weight: 700; font-size: 10px; padding: 0 5px; border-radius: 8px; }
+  .gslot .lb { position: absolute; left: 50%; bottom: -15px; transform: translateX(-50%); font-size: 9px; color: var(--muted); white-space: nowrap; }
+
+  /* forge: emblem + hex nodes */
+  .emblem { position: relative; width: 200px; aspect-ratio: 1; margin: 8px auto 4px; display: grid; place-items: center; }
+  .emblem .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--gold); box-shadow: 0 0 0 6px rgba(201,164,76,.08), 0 0 30px -8px rgba(201,164,76,.6) inset; background: radial-gradient(circle, rgba(201,164,76,.10), transparent 62%); }
+  .emblem .ring.r2 { inset: 16px; border-color: rgba(201,164,76,.4); }
+  .emblem .sword { font-size: 84px; transform: rotate(-45deg); filter: drop-shadow(0 6px 16px rgba(0,0,0,.6)); }
+  .cost { text-align: center; font-family: "Cinzel"; font-size: 12px; color: var(--ink); margin-top: 6px; }
+  .cost b { color: var(--ember); }
+  .hexrow { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 14px 0 6px; }
+  .hex { width: 60px; height: 66px; display: grid; place-items: center; background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 2px solid var(--gold); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+  .hex b { font-family: "Cinzel"; font-weight: 700; font-size: 12px; color: var(--gold-hi); }
+  .hex span { font-size: 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+  .hexline { width: 26px; height: 2px; background: linear-gradient(90deg, var(--gold), var(--gold-dk)); }
+  .bonusline { text-align: center; font-family: "Cinzel"; font-size: 12px; color: #7fd39a; margin: 4px 0 12px; }
+  .upgrade { display: block; margin: 0 auto; padding: 11px 30px; font-family: "Cinzel"; font-weight: 700; letter-spacing: .12em; color: #1c1206; border: none; cursor: pointer;
+    background: linear-gradient(180deg, var(--gold-hi), var(--gold)); border-radius: 8px; box-shadow: 0 8px 18px -8px rgba(201,164,76,.8); text-transform: uppercase; font-size: 13px; }
+  .slot3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 18px; }
+  .eslot { text-align: center; }
+  .eslot .hexs { width: 100%; aspect-ratio: 1/1.1; display: grid; place-items: center; background: rgba(0,0,0,.35); border: 2px solid var(--gold); clip-path: polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); font-size: 26px; }
+  .eslot .en { font-family: "Cinzel"; font-size: 12px; color: var(--gold-hi); font-weight: 700; margin-top: 6px; }
+  .eslot .eb { font-size: 11px; color: var(--muted); font-style: italic; }
+
+  /* attunement: element gems */
+  .creature { text-align: center; font-size: 96px; margin: 4px 0 2px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.6)); }
+  .gems { display: flex; justify-content: center; gap: 8px; margin: 6px 0 16px; }
+  .gem { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--gold); display: grid; place-items: center; cursor: pointer; background: radial-gradient(circle at 40% 32%, #241a10, #100b07); box-shadow: 0 0 0 3px rgba(0,0,0,.5); transition: .15s; }
+  .gem:hover { transform: translateY(-2px); }
+  .gem .stone { width: 18px; height: 18px; transform: rotate(45deg); border-radius: 3px; box-shadow: 0 0 10px currentColor; }
+  .gem.on { box-shadow: 0 0 0 3px rgba(0,0,0,.5), 0 0 16px -2px currentColor; }
+  .attcols { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 4px; }
+  .attcol { text-align: center; padding: 10px 6px; }
+  .attcol .role { font-family: "Cinzel"; font-size: 13px; color: var(--gold-hi); font-weight: 700; }
+  .attcol .lvl { font-size: 11px; color: var(--muted); margin: 2px 0 8px; font-style: italic; }
+  .attcol .bo { font-size: 11.5px; color: #7fd39a; line-height: 1.5; }
+
+  /* DM bar + bottom nav */
+  .dmbar { display: flex; gap: 7px; align-items: center; padding: 8px 12px; }
+  .dm-input { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; color: var(--ink); font-family: "EB Garamond"; font-size: 13px; font-style: italic; }
+  .dm-input::placeholder { color: var(--muted); }
+  .ptt { width: 40px; height: 40px; border-radius: 50%; flex: 0 0 auto; border: 1px solid var(--gold); background: radial-gradient(circle at 40% 32%, var(--gold-hi), var(--gold-dk)); color: #1c1206; font-size: 17px; cursor: pointer; display: grid; place-items: center; }
+  .nav { display: flex; border-top: 1.5px solid var(--gold); background: linear-gradient(180deg, #17110a, #0b0705); }
+  .nav button { flex: 1; border: none; background: none; cursor: pointer; padding: 9px 2px 11px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--muted); font-family: "Cinzel", serif; font-size: 9.5px; letter-spacing: .06em; transition: .15s; }
+  .nav .ic { font-size: 19px; filter: grayscale(.3); }
+  .nav button.on { color: var(--gold-hi); text-shadow: 0 0 10px rgba(201,164,76,.5); }
+  .nav button.on .ic { filter: none; transform: translateY(-1px); }
+
+  .foot { color: #b7a785; font-size: 12.5px; max-width: 780px; text-align: center; line-height: 1.6; }
+  .foot b { color: #e9cf90; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="kicker">EpicWeaver · Player Terminal</div>
+    <h1>Dark-Gothic Ornate</h1>
+    <p>Near-black grounds, gold filigree frames, gem-crystal attunement, hexagonal upgrade nodes and framed hero art — a premium high-fantasy mood. Three screens mirror your reference (Forge / Hero / Attunement), all sharing the ornate gold bottom nav, with a slim "Speak to the DM" bar so our chat + push-to-talk still lives on every screen.</p>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="foot">This keeps our real data — the green <b style="color:#7fd39a">(+N)</b> stat deltas and attunement bonuses map to EpicWeaver's modifier engine — but drops the MMO grind economy. Gem attunement can simply be our <b>spell schools</b>; hex "upgrade" nodes can be ability ranks earned by leveling, not a currency sink.</p>
+
+<script>
+  function topbar(lvl) {
+    return `<div class="topbar">
+      <button class="gbtn">‹</button>
+      <div class="res"><span class="g">🪙</span>12,480</div>
+      <div class="res"><span class="g">🔮</span>340</div>
+      <div class="spacer"></div>
+      <div class="res">✦ Lv ${lvl}</div>
+      <button class="gbtn">⚙</button>
+    </div>`;
+  }
+  function nav(active) {
+    const items = [["forge","⚒️","Forge"],["hero","🛡️","Hero"],["spells","🔮","Spells"],["combat","⚔️","Combat"]];
+    return `<div class="dmbar">
+        <input class="dm-input" placeholder="Speak to the Dungeon Master…" />
+        <button class="ptt">🎙️</button>
+      </div>
+      <div class="nav">${items.map(([id,ic,l]) => `<button class="${id===active?"on":""}" data-n="${id}"><span class="ic">${ic}</span>${l}</button>`).join("")}</div>`;
+  }
+
+  const HERO = `
+    <div class="ribbon">Old Watch Keep · <b>Ashford</b></div>
+    <div class="body">
+      <div class="portrait">
+        <span class="corner c1">❖</span><span class="corner c2">❖</span><span class="corner c3">❖</span><span class="corner c4">❖</span>
+        <div class="frame"><div class="glyph">🧙‍♂️</div></div>
+      </div>
+      <div class="nameplate ornate"><div class="nm">Bran the Warden</div><div class="sub">Dwarf · Guardian of the Old Watch</div></div>
+      <div class="stats">
+        <div class="statline"><span class="si">⚔️</span><span class="sn">Attack</span><span class="sv">148</span><span class="sp">+38</span></div>
+        <div class="statline"><span class="si">❤️</span><span class="sn">Health</span><span class="sv">1128</span><span class="sp">+213</span></div>
+        <div class="statline"><span class="si">🛡️</span><span class="sn">Defense</span><span class="sv">754</span><span class="sp">+225</span></div>
+        <div class="statline"><span class="si">⚡</span><span class="sn">Swiftness</span><span class="sv">80</span><span class="sp">+20</span></div>
+      </div>
+      <div class="power"><div class="pl">Battle Power</div><div class="pv">12,488</div></div>
+      <div class="gearlab">— Panoply —</div>
+      <div class="gearring">
+        <div class="gslot" title="Helm">⛑️<span class="pip">+7</span><span class="lb">Helm</span></div>
+        <div class="gslot" title="Blade">⚔️<span class="pip">+15</span><span class="lb">Warded Blade</span></div>
+        <div class="gslot empty" title="Cloak">🧥<span class="lb">Cloak</span></div>
+        <div class="gslot" title="Plate">🛡️<span class="pip">+10</span><span class="lb">Guardian Plate</span></div>
+        <div class="gslot" title="Amulet">📿<span class="pip">+5</span><span class="lb">Amulet</span></div>
+        <div class="gslot" title="Greaves">🥾<span class="pip">+12</span><span class="lb">Greaves</span></div>
+      </div>
+    </div>`;
+
+  const FORGE = `
+    <div class="ribbon">The <b>Old-Watch Forge</b></div>
+    <div class="body">
+      <div class="heading">Warded Blade<small>Reforge the runes to deepen its ward</small></div>
+      <div class="emblem"><div class="ring"></div><div class="ring r2"></div><div class="sword">⚔️</div></div>
+      <div class="cost">Cost: <b>🔥 500 Ember Essence</b></div>
+      <div class="hexrow">
+        <div class="hex"><div><b>8</b><br><span>Rank</span></div></div>
+        <div class="hexline"></div>
+        <div class="hex" style="border-color:var(--gold-hi);box-shadow:0 0 16px -4px var(--gold)"><div><b>9</b><br><span>Next</span></div></div>
+      </div>
+      <div class="bonusline">+5 Damage &nbsp;|&nbsp; +5 Attack</div>
+      <button class="upgrade">✦ Reforge ✦</button>
+      <div class="slot3">
+        <div class="eslot"><div class="hexs" style="color:var(--ember)">🔥</div><div class="en">Primary</div><div class="eb">+5 Burn</div></div>
+        <div class="eslot"><div class="hexs" style="color:#5a4a30">◇</div><div class="en">Secondary</div><div class="eb">Empty</div></div>
+        <div class="eslot"><div class="hexs" style="color:#5a4a30">◇</div><div class="en">Tertiary</div><div class="eb">Empty</div></div>
+      </div>
+    </div>`;
+
+  const ATTUNE = `
+    <div class="ribbon">Circle of <b>Attunement</b></div>
+    <div class="body">
+      <div class="creature">🗿</div>
+      <div class="heading">Choose your Primary element</div>
+      <div class="gems" id="gems">
+        <div class="gem on" style="color:var(--ember)"><span class="stone" style="background:var(--ember)"></span></div>
+        <div class="gem" style="color:var(--gloom)"><span class="stone" style="background:var(--gloom)"></span></div>
+        <div class="gem" style="color:var(--frost)"><span class="stone" style="background:var(--frost)"></span></div>
+        <div class="gem" style="color:var(--verdant)"><span class="stone" style="background:var(--verdant)"></span></div>
+        <div class="gem" style="color:var(--storm)"><span class="stone" style="background:var(--storm)"></span></div>
+        <div class="gem" style="color:var(--radiance)"><span class="stone" style="background:var(--radiance)"></span></div>
+      </div>
+      <div class="attcols">
+        <div class="attcol ornate"><div class="role">Primary</div><div class="lvl">Ember · Rank 8</div><div class="bo">+3 Spell Dmg<br>+1 Burn</div></div>
+        <div class="attcol ornate"><div class="role">Secondary</div><div class="lvl">Frost · Rank 5</div><div class="bo">+2 Ward<br>+1 Slow</div></div>
+        <div class="attcol ornate"><div class="role">Tertiary</div><div class="lvl">Verdant · Rank 3</div><div class="bo">+2 Mend<br>+1 Root</div></div>
+      </div>
+    </div>`;
+
+  const PHONES = [
+    { active: "forge", body: FORGE, title: "Forge", tag: "Reforge & attune gear (echoes screen 1)" },
+    { active: "hero", body: HERO, title: "Hero", tag: "Framed portrait + panoply ring (screen 2)" },
+    { active: "spells", body: ATTUNE, title: "Attunement", tag: "Element gems + rank bonuses (screen 3)" },
+  ];
+  const stage = document.getElementById("stage");
+  PHONES.forEach(p => {
+    const col = document.createElement("div"); col.className = "col";
+    col.innerHTML = `
+      <div class="phone"><div class="notch"></div><div class="screen">
+        ${topbar(34)}${p.body}${nav(p.active)}
+      </div></div>
+      <div class="cap"><h2>${p.title}</h2><div class="tag">${p.tag}</div></div>`;
+    stage.appendChild(col);
+  });
+  // interactions
+  stage.addEventListener("click", (e) => {
+    const g = e.target.closest(".gem");
+    if (g) { g.parentElement.querySelectorAll(".gem").forEach(x => x.classList.remove("on")); g.classList.add("on"); return; }
+    const n = e.target.closest("[data-n]");
+    if (n) { n.parentElement.querySelectorAll("button").forEach(x => x.classList.remove("on")); n.classList.add("on"); }
+  });
+</script>
+</body>
+</html>
