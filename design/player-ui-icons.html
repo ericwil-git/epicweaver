@@ -95,6 +95,10 @@
 <script>
   const S = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 
+  // Filled sword silhouette (vertical, tip up): tapered thick blade + wide cross-guard + grip + pommel.
+  const SWORD = '<path d="M12 2.2 13 8 13 13.2 11 13.2 11 8Z"/><rect x="7.9" y="13.2" width="8.2" height="2" rx="1"/><rect x="11.1" y="15" width="1.8" height="3.1" rx="0.6"/><circle cx="12" cy="19" r="1.25"/>';
+  const CROSSED = (a, b) => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><g transform="rotate(${a} 12 12)">${SWORD}</g><g transform="rotate(${b} 12 12)">${SWORD}</g></svg>`;
+
   // ---- icon library (line glyphs) ----
   const ICONS = {
     stats: {
@@ -140,8 +144,8 @@
     combat: {
       label: "Combat", desc: "fight",
       opts: {
-        A: S('<path d="M4.5 19.5 18.5 5.5"/><path d="M18.5 5.5 16 6.1M18.5 5.5 17.9 8"/><path d="M3.6 17.4 6.6 20.4"/><circle cx="4.6" cy="19.4" r=".9"/><path d="M19.5 19.5 5.5 5.5"/><path d="M5.5 5.5 8 6.1M5.5 5.5 6.1 8"/><path d="M20.4 17.4 17.4 20.4"/><circle cx="19.4" cy="19.4" r=".9"/>'), // crossed swords (up, arrowhead tips + guards + pommels)
-        F: S('<path d="M5 4.5 18.5 18"/><path d="M18.5 18 16 17.6M18.5 18 18.1 15.6"/><path d="M3.6 6.6 6.6 3.6"/><circle cx="4.6" cy="4.6" r=".9"/><path d="M19 4.5 5.5 18"/><path d="M5.5 18 8 17.6M5.5 18 5.9 15.6"/><path d="M20.4 6.6 17.4 3.6"/><circle cx="19.4" cy="4.6" r=".9"/>'), // crossed swords (heraldic, points down)
+        A: CROSSED(45, -45), // crossed swords, filled, points up-and-out
+        F: CROSSED(135, -135), // crossed swords, filled, heraldic points down
         B: S('<path d="M6 4.5 12 3.5l6 1v5.5c0 4-3 6.2-6 8-3-1.8-6-4-6-8z"/><path d="M12 7v8M9.5 10.5h5"/>'), // shield + cross
         C: S('<path d="M14 3.5 18 7.5l-8 8-2-2z"/><path d="m10 13.5-5.5 5.5M5 16l-1 4 4-1M7 16.5l2 2"/>'), // single sword
         D: S('<path d="M6.5 3.5 4 6l2.5 2.5M4 6l8 8 5.5-1.5L19 8l-1.5-6z"/><path d="m12 14 4.5 5.5"/>'), // axe
