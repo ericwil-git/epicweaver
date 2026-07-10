@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EpicWeaver · Player UI Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=Orbitron:wght@500;600;700&family=Rajdhani:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { color-scheme: dark; }
+  body {
+    font-family: "Inter", system-ui, sans-serif;
+    background: radial-gradient(1200px 800px at 50% -10%, #241a12, #120d0a 60%, #0b0808);
+    color: #e9dfce;
+    min-height: 100vh;
+    padding: 32px 16px 80px;
+  }
+
+  /* ---------- Gallery chrome ---------- */
+  .gallery-head { max-width: 1180px; margin: 0 auto 28px; text-align: center; }
+  .gallery-head .kicker {
+    letter-spacing: .35em; text-transform: uppercase; font-size: 12px;
+    color: #c79a53; font-weight: 700;
+  }
+  .gallery-head h1 {
+    font-family: "Fraunces", serif; font-weight: 600; font-size: clamp(28px, 5vw, 44px);
+    margin: 6px 0 10px; color: #f5ecd8;
+  }
+  .gallery-head p { color: #b6a892; max-width: 720px; margin: 0 auto; line-height: 1.6; font-size: 15px; }
+
+  .stage {
+    display: flex; flex-wrap: wrap; gap: 40px 32px;
+    justify-content: center; align-items: flex-start;
+    max-width: 1320px; margin: 0 auto;
+  }
+  .phone-col { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 390px; }
+  .phone-caption { text-align: center; }
+  .phone-caption h2 { font-family: "Fraunces", serif; font-size: 20px; font-weight: 600; letter-spacing: .01em; }
+  .phone-caption .tag { color: #b6a892; font-size: 13px; margin-top: 2px; }
+  .phone-caption .why { color: #8c8172; font-size: 12.5px; margin-top: 8px; line-height: 1.5; max-width: 360px; }
+
+  /* ---------- Phone frame ---------- */
+  .phone {
+    width: 390px; height: 820px; border-radius: 46px;
+    padding: 12px; position: relative;
+    background: linear-gradient(160deg, #2a2a30, #101012);
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,.75), 0 0 0 2px rgba(255,255,255,.04) inset;
+    flex: 0 0 auto;
+  }
+  .screen {
+    width: 100%; height: 100%; border-radius: 36px; overflow: hidden;
+    position: relative; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-body);
+  }
+  .notch {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 130px; height: 26px; background: #000; border-radius: 0 0 16px 16px; z-index: 40;
+  }
+
+  /* ================= SHARED COMPONENTS ================= */
+  .hero-head {
+    padding: 34px 16px 12px; position: relative; z-index: 2;
+    background: var(--head-bg); border-bottom: 1px solid var(--border);
+  }
+  .hero-row { display: flex; align-items: center; gap: 12px; }
+  .avatar {
+    width: 56px; height: 56px; border-radius: 50%; flex: 0 0 auto;
+    background: var(--avatar-bg); display: grid; place-items: center;
+    font-size: 28px; border: 2px solid var(--accent); box-shadow: var(--avatar-glow);
+  }
+  .hero-id { flex: 1; min-width: 0; }
+  .hero-id .name { font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.05; color: var(--ink-strong); }
+  .hero-id .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; letter-spacing: .04em; }
+  .lvl-badge {
+    flex: 0 0 auto; text-align: center; padding: 6px 10px; border-radius: 12px;
+    background: var(--chip-bg); border: 1px solid var(--border); min-width: 46px;
+  }
+  .lvl-badge b { display: block; font-family: var(--font-display); font-size: 17px; color: var(--accent); }
+  .lvl-badge span { font-size: 9px; text-transform: uppercase; letter-spacing: .18em; color: var(--muted); }
+
+  .vitals { display: flex; gap: 8px; margin-top: 12px; }
+  .vital { flex: 1; background: var(--chip-bg); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+  .vital .lab { font-size: 9.5px; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); }
+  .vital .val { font-family: var(--font-display); font-size: 17px; font-weight: 700; color: var(--ink-strong); margin-top: 1px; }
+  .hpbar { height: 7px; border-radius: 6px; background: rgba(255,255,255,.1); margin-top: 6px; overflow: hidden; }
+  .hpbar > i { display: block; height: 100%; width: 78%; background: linear-gradient(90deg, var(--hp), var(--hp-2)); }
+
+  .cond-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .cond {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600;
+    padding: 3px 9px; border-radius: 999px; border: 1px solid transparent;
+  }
+  .cond.buff { background: var(--buff-bg); border-color: var(--buff-bd); color: var(--buff-fg); }
+  .cond.debuff { background: var(--debuff-bg); border-color: var(--debuff-bd); color: var(--debuff-fg); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 2px; overflow-x: auto; padding: 8px 8px 0; z-index: 2;
+    background: var(--head-bg); border-bottom: 1px solid var(--border);
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 auto; border: none; background: none; cursor: pointer;
+    padding: 8px 12px 10px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: var(--muted); font-family: var(--font-body); font-size: 10.5px; font-weight: 600;
+    letter-spacing: .03em; border-bottom: 2.5px solid transparent; transition: .15s;
+    position: relative; white-space: nowrap;
+  }
+  .tab .ic { font-size: 18px; }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Content */
+  .content { flex: 1; overflow-y: auto; padding: 14px 14px 12px; scrollbar-width: thin; }
+  .content::-webkit-scrollbar { width: 5px; }
+  .content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  .panel { display: none; animation: fade .22s ease; }
+  .panel.on { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .sec-title { font-family: var(--font-display); font-size: 12px; text-transform: uppercase; letter-spacing: .18em; color: var(--muted); margin: 4px 2px 10px; }
+  .sec-title:not(:first-child) { margin-top: 20px; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 10px; box-shadow: var(--card-shadow);
+  }
+  .card.tap { cursor: pointer; transition: .15s; }
+  .card.tap:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row + .row { margin-top: 8px; }
+  .grow { flex: 1; min-width: 0; }
+  .title { font-family: var(--font-display); font-weight: 600; font-size: 15px; color: var(--ink-strong); }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .pill { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; padding: 3px 8px; border-radius: 999px; background: var(--chip-bg); color: var(--accent); border: 1px solid var(--border); }
+
+  /* Attribute grid */
+  .attr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .attr {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 10px 8px; text-align: center;
+  }
+  .attr .an { font-size: 9.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+  .attr .av { font-family: var(--font-display); font-size: 24px; font-weight: 700; color: var(--ink-strong); line-height: 1.1; }
+  .attr .amod { font-size: 12px; color: var(--accent); font-weight: 700; }
+
+  .xp-wrap { margin-top: 4px; }
+  .xp-track { height: 8px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .xp-track > i { display: block; height: 100%; width: 42%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .xp-cap { font-size: 11px; color: var(--muted); margin-top: 5px; }
+
+  /* action buttons */
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    padding: 12px; border-radius: var(--radius); border: 1px solid var(--accent);
+    background: var(--accent-soft); color: var(--ink-strong); font-family: var(--font-body);
+    font-weight: 700; font-size: 14px; cursor: pointer; transition: .15s;
+  }
+  .btn:hover { background: var(--accent); color: var(--on-accent); }
+  .btn.ghost { background: transparent; border-color: var(--border); color: var(--ink); }
+  .foe { display: flex; align-items: center; gap: 10px; }
+  .foe .hpmini { font-family: var(--font-display); font-size: 12px; color: var(--muted); }
+
+  .turn-banner {
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius);
+    background: var(--accent-soft); border: 1px solid var(--accent); color: var(--ink-strong);
+    font-weight: 700; font-size: 13px; margin-bottom: 12px;
+  }
+
+  /* Movement D-pad */
+  .dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 240px; margin: 6px auto 0; }
+  .dpad button {
+    aspect-ratio: 1; border-radius: 16px; border: 1px solid var(--border); background: var(--panel);
+    color: var(--ink); font-size: 22px; cursor: pointer; display: grid; place-items: center; transition: .15s;
+  }
+  .dpad button:hover { border-color: var(--accent); color: var(--accent); }
+  .dpad .core { background: var(--accent-soft); border-color: var(--accent); display: grid; place-items: center; }
+  .dpad .core b { font-family: var(--font-display); font-size: 22px; color: var(--accent); line-height: 1; }
+  .dpad .core span { font-size: 8px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .dpad .blank { visibility: hidden; }
+
+  /* Character image tab */
+  .portrait {
+    width: 100%; aspect-ratio: 3/4; border-radius: var(--radius); overflow: hidden; position: relative;
+    background: var(--portrait-bg); display: grid; place-items: center; border: 1px solid var(--border);
+  }
+  .portrait .glyph { font-size: 96px; filter: drop-shadow(0 8px 20px rgba(0,0,0,.5)); }
+  .portrait .overlay {
+    position: absolute; inset: auto 0 0 0; padding: 16px 14px 12px;
+    background: linear-gradient(transparent, rgba(0,0,0,.72)); color: #fff;
+  }
+  .portrait .overlay .pn { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+  .portrait .overlay .ps { font-size: 12px; opacity: .85; }
+
+  .bio { font-family: var(--font-body); font-size: 13.5px; line-height: 1.6; color: var(--ink); }
+  .bio.serif { font-family: var(--font-quote, var(--font-body)); font-style: italic; }
+
+  /* DM dock */
+  .dock { border-top: 1px solid var(--border); background: var(--head-bg); padding: 8px 10px; }
+  .dm-log { max-height: 66px; overflow-y: auto; margin-bottom: 6px; scrollbar-width: none; }
+  .dm-log::-webkit-scrollbar { display: none; }
+  .dm-msg { font-size: 12px; line-height: 1.4; margin-bottom: 4px; }
+  .dm-msg .who { color: var(--accent); font-weight: 700; }
+  .dm-msg.me .who { color: var(--muted); }
+  .dock-row { display: flex; gap: 8px; align-items: center; }
+  .dock-input {
+    flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 999px;
+    padding: 10px 14px; color: var(--ink); font-family: var(--font-body); font-size: 13px;
+  }
+  .dock-input::placeholder { color: var(--muted); }
+  .ptt {
+    width: 46px; height: 46px; border-radius: 50%; flex: 0 0 auto; cursor: pointer;
+    background: var(--accent); border: none; color: var(--on-accent); font-size: 20px;
+    display: grid; place-items: center; box-shadow: var(--ptt-glow);
+  }
+  .send-btn {
+    width: 44px; height: 44px; border-radius: 14px; flex: 0 0 auto; cursor: pointer;
+    background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent); font-size: 17px;
+  }
+
+  /* ================= THEME I · GRIMOIRE ================= */
+  .theme-grimoire {
+    --bg: #efe4cc;
+    --head-bg: linear-gradient(180deg, #f6edd8, #ece0c4);
+    --ink: #43301c; --ink-strong: #2c1d0e; --muted: #8a6f4c;
+    --accent: #9a5b1e; --accent-2: #c99742; --accent-soft: rgba(154,91,30,.13); --on-accent: #fdf6e6;
+    --border: #d3bf98; --panel: #f7efdd; --radius: 12px;
+    --chip-bg: #f0e4c9; --avatar-bg: #e5d3ab; --avatar-glow: 0 0 0 4px rgba(201,151,66,.18);
+    --hp: #b4451f; --hp-2: #d98a3a;
+    --buff-bg: #e3ecd6; --buff-bd: #a9c184; --buff-fg: #4f6b2c;
+    --debuff-bg: #f3dcd0; --debuff-bd: #d09b7d; --debuff-fg: #9a4b26;
+    --card-shadow: 0 1px 0 rgba(255,255,255,.6) inset; --ptt-glow: 0 6px 16px -6px rgba(154,91,30,.7);
+    --font-display: "Cinzel", serif; --font-body: "Spectral", Georgia, serif; --font-quote: "Spectral", serif;
+    --portrait-bg: radial-gradient(circle at 50% 35%, #e7d6b0, #cdb689);
+  }
+  .theme-grimoire .screen { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E"); }
+  .theme-grimoire .hero-head { box-shadow: inset 0 -1px 0 rgba(201,151,66,.4); }
+  .theme-grimoire .tab.active { text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+
+  /* ================= THEME II · ARCANE HUD ================= */
+  .theme-arcane {
+    --bg: #0c1018;
+    --head-bg: linear-gradient(180deg, rgba(20,28,44,.95), rgba(11,15,24,.95));
+    --ink: #cdd8ec; --ink-strong: #f2f6ff; --muted: #6d7d9c;
+    --accent: #4fd1e0; --accent-2: #8b7bf0; --accent-soft: rgba(79,209,224,.12); --on-accent: #04121a;
+    --border: rgba(120,150,200,.18); --panel: rgba(255,255,255,.035); --radius: 14px;
+    --chip-bg: rgba(255,255,255,.05); --avatar-bg: #14203a; --avatar-glow: 0 0 18px rgba(79,209,224,.45);
+    --hp: #ff5d73; --hp-2: #ffab5e;
+    --buff-bg: rgba(88,214,141,.14); --buff-bd: rgba(88,214,141,.4); --buff-fg: #7ee2a6;
+    --debuff-bg: rgba(255,107,107,.14); --debuff-bd: rgba(255,107,107,.4); --debuff-fg: #ff9d9d;
+    --card-shadow: 0 0 0 1px rgba(255,255,255,.02) inset; --ptt-glow: 0 0 22px rgba(79,209,224,.6);
+    --font-display: "Orbitron", sans-serif; --font-body: "Rajdhani", sans-serif; --font-quote: "Rajdhani", sans-serif;
+    --portrait-bg: radial-gradient(circle at 50% 30%, #1b2c4a, #0a0f1a);
+  }
+  .theme-arcane .screen { background-image: radial-gradient(700px 400px at 50% -5%, rgba(79,209,224,.10), transparent 60%), radial-gradient(500px 400px at 90% 20%, rgba(139,123,240,.10), transparent 55%); }
+  .theme-arcane .hero-id .name, .theme-arcane .title { letter-spacing: .01em; }
+  .theme-arcane .tab.active { text-shadow: 0 0 10px rgba(79,209,224,.7); }
+  .theme-arcane .card { backdrop-filter: blur(4px); }
+  .theme-arcane .avatar { box-shadow: 0 0 18px rgba(79,209,224,.45); }
+
+  /* ================= THEME III · EMBER HEARTH ================= */
+  .theme-ember {
+    --bg: #17110d;
+    --head-bg: linear-gradient(180deg, #241812, #1a1310);
+    --ink: #ecdcc4; --ink-strong: #fbeed5; --muted: #a0906f;
+    --accent: #e0a24b; --accent-2: #f0c778; --accent-soft: rgba(224,162,75,.14); --on-accent: #201206;
+    --border: rgba(224,162,75,.2); --panel: #221812; --radius: 14px;
+    --chip-bg: rgba(224,162,75,.09); --avatar-bg: #2e2016; --avatar-glow: 0 0 16px rgba(224,162,75,.4);
+    --hp: #e0653a; --hp-2: #f0a24b;
+    --buff-bg: rgba(127,224,168,.14); --buff-bd: rgba(127,224,168,.4); --buff-fg: #9fe7bc;
+    --debuff-bg: rgba(224,107,107,.14); --debuff-bd: rgba(224,107,107,.42); --debuff-fg: #f0a9a9;
+    --card-shadow: 0 8px 20px -16px rgba(0,0,0,.9); --ptt-glow: 0 0 20px rgba(224,162,75,.5);
+    --font-display: "Fraunces", serif; --font-body: "Inter", sans-serif; --font-quote: "Fraunces", serif;
+    --portrait-bg: radial-gradient(circle at 50% 30%, #3a271a, #1a110c);
+  }
+  .theme-ember .screen { background-image: radial-gradient(600px 400px at 50% -8%, rgba(224,162,75,.10), transparent 60%); }
+  .theme-ember .tab.active { text-shadow: 0 0 12px rgba(224,162,75,.5); }
+</style>
+</head>
+<body>
+  <div class="gallery-head">
+    <div class="kicker">EpicWeaver · Player Terminal</div>
+    <h1>Three directions for the phone</h1>
+    <p>Each phone is live — tap the tab bar (Stats · Spells · Inventory · Movement · Combat · Character) and try the DM chat + push-to-talk dock at the bottom. Same content, three aesthetics. Pick one (or mix), and we'll build it in React and iterate.</p>
+  </div>
+  <div class="stage" id="stage"></div>
+
+<script>
+const HERO = {
+  name: "Bran the Warden", archetype: "Guardian", ancestry: "Dwarf",
+  level: 1, hp: 30, maxHp: 30, defense: 16, move: 5,
+  glyph: "🛡️",
+  attrs: [
+    { n: "Might", v: 16, m: "+3" }, { n: "Agility", v: 12, m: "+1" }, { n: "Endurance", v: 16, m: "+3" },
+    { n: "Intellect", v: 10, m: "+0" }, { n: "Insight", v: 12, m: "+1" }, { n: "Presence", v: 12, m: "+1" },
+  ],
+  conditions: [ { ic: "🛡", label: "Guarded", r: 2, tone: "buff" }, { ic: "🩸", label: "Bleeding", r: 3, tone: "debuff" } ],
+  spells: [
+    { ic: "✨", name: "Guardian's Vow", sub: "Ward · guarded · 2 rounds", tag: "Skill" },
+    { ic: "💥", name: "Shield Break", sub: "1d10+4 · +1 hit · staggers", tag: "Skill" },
+    { ic: "🌿", name: "Snaring Vines", sub: "Afflict · staggered · 2 rounds", tag: "Spell" },
+  ],
+  weapons: [
+    { ic: "⚔️", name: "Warded Blade", sub: "Primary · melee · 1d10+2", eq: true },
+    { ic: "🏹", name: "Watch Crossbow", sub: "Secondary · ranged · 1d6", eq: true },
+  ],
+  armor: [ { ic: "🛡️", name: "Guardian Plate", sub: "+1 Defense · heavy", eq: true } ],
+  items: [ { ic: "🧪", name: "Healing Draught", sub: "Restore 2d4 HP", q: 2 }, { ic: "🔦", name: "Old-Watch Lantern", sub: "Light · 6 tiles", q: 1 } ],
+  foes: [
+    { name: "Gloom Hound", hp: "9/9", cond: [{ ic: "💫", tone: "debuff" }, { ic: "🩸", tone: "debuff" }] },
+    { name: "Ash Scout", hp: "12/12", cond: [{ ic: "😱", tone: "debuff" }] },
+    { name: "Ember Brute", hp: "28/28", cond: [] },
+  ],
+  bio: "A stone-jawed warden of the Old Watch, sworn to shield the village of Ashford. Slow to anger, immovable in a fight — and the last to leave a fallen friend behind.",
+};
+
+const TABS = [
+  { id: "stats", ic: "📊", label: "Stats" },
+  { id: "spells", ic: "✨", label: "Spells" },
+  { id: "inv", ic: "🎒", label: "Items" },
+  { id: "move", ic: "🥾", label: "Move" },
+  { id: "combat", ic: "⚔️", label: "Combat" },
+  { id: "hero", ic: "🖼️", label: "Hero" },
+];
+
+const THEMES = [
+  { id: "grimoire", title: "I · Grimoire", tag: "Illuminated storybook",
+    why: "Parchment, gold leaf, and engraved serif type. Leans into cozy tabletop nostalgia — feels like reading from an enchanted tome. Warmest & most 'family game night.'" },
+  { id: "arcane", title: "II · Arcane HUD", tag: "Sleek dark glass",
+    why: "Glassmorphic dark panels, rune-cyan glow, sci-fantasy game-app energy. The most 'modern mobile RPG' — high contrast, crisp, reads great in a dim room." },
+  { id: "ember", title: "III · Ember Hearth", tag: "Refined brand",
+    why: "Elevates today's warm-amber identity: soft Fraunces display, Inter body, tactile cards. Lowest-risk evolution — familiar but polished & properly mobile-first." },
+];
+
+const cond = (c) => `<span class="cond ${c.tone}">${c.ic}${c.label ? " " + c.label + " · " + c.r + "r" : ""}</span>`;
+
+function panelStats() {
+  return `
+  <div class="panel on" data-p="stats">
+    <div class="sec-title">Attributes</div>
+    <div class="attr-grid">
+      ${HERO.attrs.map(a => `<div class="attr"><div class="an">${a.n}</div><div class="av">${a.v}</div><div class="amod">${a.m}</div></div>`).join("")}
+    </div>
+    <div class="sec-title">Progress</div>
+    <div class="card xp-wrap">
+      <div class="row"><div class="grow title">Level ${HERO.level}</div><span class="pill">420 / 1000 XP</span></div>
+      <div class="xp-track" style="margin-top:10px"><i></i></div>
+      <div class="xp-cap">580 XP to Level ${HERO.level + 1}</div>
+    </div>
+    <div class="sec-title">Active Conditions</div>
+    <div class="cond-row">${HERO.conditions.map(cond).join("")}</div>
+  </div>`;
+}
+function panelSpells() {
+  return `
+  <div class="panel" data-p="spells">
+    <div class="sec-title">Abilities &amp; Spells</div>
+    ${HERO.spells.map(s => `
+      <div class="card tap"><div class="row">
+        <div class="avatar" style="width:40px;height:40px;font-size:19px">${s.ic}</div>
+        <div class="grow"><div class="title">${s.name}</div><div class="meta">${s.sub}</div></div>
+        <span class="pill">${s.tag}</span>
+      </div></div>`).join("")}
+    <button class="btn ghost" style="margin-top:6px">＋ Prepare a spell</button>
+  </div>`;
+}
+function panelInv() {
+  return `
+  <div class="panel" data-p="inv">
+    <div class="sec-title">Equipped</div>
+    ${[...HERO.weapons, ...HERO.armor].map(w => `
+      <div class="card"><div class="row">
+        <div class="avatar" style="width:40px;height:40px;font-size:19px">${w.ic}</div>
+        <div class="grow"><div class="title">${w.name}</div><div class="meta">${w.sub}</div></div>
+        <span class="pill">Equipped</span>
+      </div></div>`).join("")}
+    <div class="sec-title">Pack</div>
+    ${HERO.items.map(i => `
+      <div class="card"><div class="row">
+        <div class="avatar" style="width:40px;height:40px;font-size:19px">${i.ic}</div>
+        <div class="grow"><div class="title">${i.name}</div><div class="meta">${i.sub}</div></div>
+        <span class="pill">×${i.q}</span>
+      </div></div>`).join("")}
+  </div>`;
+}
+function panelMove() {
+  return `
+  <div class="panel" data-p="move">
+    <div class="sec-title">Movement</div>
+    <div class="card">
+      <div class="row"><div class="grow title">Steps this turn</div><span class="pill">${HERO.move} tiles left</span></div>
+      <div class="dpad">
+        <div class="blank"></div><button>↑</button><div class="blank"></div>
+        <button>←</button>
+        <div class="core"><div><b>${HERO.move}</b><span>move</span></div></div>
+        <button>→</button>
+        <div class="blank"></div><button>↓</button><div class="blank"></div>
+      </div>
+      <div class="row" style="margin-top:14px;gap:8px">
+        <button class="btn ghost">🏃 Dash (+${HERO.move})</button>
+        <button class="btn">✓ Lock in</button>
+      </div>
+    </div>
+    <div class="meta" style="text-align:center;margin-top:8px">The battle map lives on the Table screen — your moves appear there instantly.</div>
+  </div>`;
+}
+function panelCombat() {
+  return `
+  <div class="panel" data-p="combat">
+    <div class="turn-banner">⚔️ It's your turn, Bran!</div>
+    <div class="sec-title">Strike a foe</div>
+    ${HERO.foes.map(f => `
+      <div class="card tap"><div class="row foe">
+        <div class="grow"><div class="title">${f.name}</div>
+          <div class="cond-row" style="margin-top:4px">${f.cond.map(c => `<span class="cond ${c.tone}">${c.ic}</span>`).join("")}</div></div>
+        <div class="hpmini">${f.hp}</div><span class="pill">Attack</span>
+      </div></div>`).join("")}
+    <div class="sec-title">Use…</div>
+    <div class="row" style="gap:8px">
+      <button class="btn ghost">✨ Skills</button>
+      <button class="btn ghost">🎒 Item</button>
+    </div>
+  </div>`;
+}
+function panelHero() {
+  return `
+  <div class="panel" data-p="hero">
+    <div class="portrait">
+      <div class="glyph">${HERO.glyph}</div>
+      <div class="overlay"><div class="pn">${HERO.name}</div><div class="ps">${HERO.ancestry} ${HERO.archetype} · Level ${HERO.level}</div></div>
+    </div>
+    <div class="sec-title">Chronicle</div>
+    <p class="bio serif">${HERO.bio}</p>
+  </div>`;
+}
+
+function phoneHTML(theme) {
+  return `
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="screen theme-${theme.id}">
+      <div class="hero-head">
+        <div class="hero-row">
+          <div class="avatar">${HERO.glyph}</div>
+          <div class="hero-id">
+            <div class="name">${HERO.name}</div>
+            <div class="sub">${HERO.ancestry} ${HERO.archetype}</div>
+          </div>
+          <div class="lvl-badge"><b>${HERO.level}</b><span>Lvl</span></div>
+        </div>
+        <div class="vitals">
+          <div class="vital"><div class="lab">Health</div><div class="val">${HERO.hp}/${HERO.maxHp}</div><div class="hpbar"><i></i></div></div>
+          <div class="vital"><div class="lab">Defense</div><div class="val">${HERO.defense}</div></div>
+          <div class="vital"><div class="lab">Move</div><div class="val">${HERO.move}</div></div>
+        </div>
+        <div class="cond-row">${HERO.conditions.map(cond).join("")}</div>
+      </div>
+      <div class="tabs">
+        ${TABS.map((t, i) => `<button class="tab ${i === 0 ? "active" : ""}" data-tab="${t.id}"><span class="ic">${t.ic}</span>${t.label}</button>`).join("")}
+      </div>
+      <div class="content">
+        ${panelStats()}${panelSpells()}${panelInv()}${panelMove()}${panelCombat()}${panelHero()}
+      </div>
+      <div class="dock">
+        <div class="dm-log">
+          <div class="dm-msg"><span class="who">DM</span> The gloom hound circles, hackles raised. What do you do?</div>
+          <div class="dm-msg me"><span class="who">You</span> I raise my shield and step between it and Wynn.</div>
+        </div>
+        <div class="dock-row">
+          <input class="dock-input" placeholder="Message the DM…" />
+          <button class="send-btn">➤</button>
+          <button class="ptt">🎙️</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+const stage = document.getElementById("stage");
+THEMES.forEach(theme => {
+  const col = document.createElement("div");
+  col.className = "phone-col";
+  col.innerHTML = phoneHTML(theme) +
+    `<div class="phone-caption"><h2>${theme.title}</h2><div class="tag">${theme.tag}</div><div class="why">${theme.why}</div></div>`;
+  stage.appendChild(col);
+});
+
+// Tab switching (scoped per phone)
+stage.addEventListener("click", (e) => {
+  const tab = e.target.closest(".tab");
+  if (!tab) return;
+  const screen = tab.closest(".screen");
+  screen.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t === tab));
+  const id = tab.dataset.tab;
+  screen.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.dataset.p === id));
+  screen.querySelector(".content").scrollTop = 0;
+});
+</script>
+</body>
+</html>
