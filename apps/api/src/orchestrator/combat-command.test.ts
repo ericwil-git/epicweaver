@@ -60,6 +60,12 @@ const warden = {
       target: "ally",
       amount: "2d6+3",
     }),
+    ability("snaring_vines", "Snaring Vines", {
+      kind: "buff",
+      target: "enemy",
+      condition: "staggered",
+      durationRounds: 2,
+    }),
   ],
   inventory: [
     weapon("wardens_stave", "Warden's Stave", "primary", "melee", "1d8+1"),
@@ -192,6 +198,26 @@ describe("parseCombatCommand", () => {
       kind: "ability",
       ref: "guardians_vow",
       targetId: "wynn",
+    });
+  });
+
+  it("a debuff verb afflicts a named foe", () => {
+    expect(parseCombatCommand("snare the Gloom Hound", warden, FOES)).toEqual({
+      type: "action",
+      kind: "ability",
+      ref: "snaring_vines",
+      targetId: "hound",
+    });
+  });
+
+  it("a named debuff ability targets the named foe", () => {
+    expect(
+      parseCombatCommand("use Snaring Vines on the Ash Scout", warden, FOES),
+    ).toEqual({
+      type: "action",
+      kind: "ability",
+      ref: "snaring_vines",
+      targetId: "scout",
     });
   });
 

@@ -155,6 +155,35 @@ export function formatConditionFadeLine(
 }
 
 /**
+ * Format the line for a debuff/affliction landing on a foe. `onHit` marks it as
+ * a rider on a landed strike (appended after the attack line) vs. a standalone
+ * hex; the wording stays punchy in family mode and mechanical in expert mode.
+ */
+export function formatDebuffLine(
+  mode: PresentationMode,
+  actorName: string,
+  action: string,
+  condition: ConditionName,
+  targetName: string,
+  onHit: boolean,
+): string {
+  const info = CONDITION_INFO[condition];
+  if (onHit) {
+    return mode === "expert"
+      ? `→ ${targetName} is ${info.label} (${info.detail}).`
+      : `${targetName} is ${info.label}!`;
+  }
+  switch (mode) {
+    case "family":
+      return `${actorName} uses ${action} — ${targetName} is ${info.label}!`;
+    case "expert":
+      return `${actorName} uses ${action} on ${targetName}: applies ${info.label} (${info.detail}).`;
+    default:
+      return `${actorName} uses ${action}, leaving ${targetName} ${info.label}.`;
+  }
+}
+
+/**
  * Format the closing line of an encounter per presentation mode. Family play
  * keeps it warm and stakes-light ("knocked out", not slain); expert play is
  * terse and mechanical.

@@ -347,6 +347,9 @@ async function handleUtterance(
 
 /** A short, second-person confirmation of a resolved combat action for the actor. */
 function combatActionFeedback(outcome: CombatActionOutcome): string {
+  if (outcome.kind === "debuff") {
+    return `☠️ ${outcome.actionName}: ${outcome.targetName} is ${outcome.condition ?? "afflicted"}.`;
+  }
   if (outcome.kind === "buff") {
     const self = outcome.targetName === outcome.actorName;
     return self

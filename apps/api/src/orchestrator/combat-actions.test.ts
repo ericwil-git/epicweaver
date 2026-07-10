@@ -20,6 +20,7 @@ import { startCombat, useAction } from "./combat-service.js";
 import { withTransaction, closePool } from "../persistence/db.js";
 import {
   listCharacterInstances,
+  listCreatureInstances,
   updateCharacterInstanceHp,
 } from "../persistence/combat.js";
 
@@ -121,14 +122,14 @@ d("Combat actions — weapons & abilities", () => {
   });
 
   it("rejects an ability with no combat effect", async () => {
-    // Snaring Vines is authored without an `effect`, so it isn't a usable action.
-    const { sessionId, characterId, foeId } = await freshFight("warden", "Eda");
+    // Cunning Action is authored without an `effect`, so it isn't a usable action.
+    const { sessionId, characterId, foeId } = await freshFight("rogue", "Eda");
     await expect(
       useAction({
         sessionId,
         attackerId: characterId,
         kind: "ability",
-        ref: "snaring_vines",
+        ref: "cunning_action",
         targetId: foeId,
       }),
     ).rejects.toThrow(/combat action/);
@@ -152,6 +153,23 @@ d("Combat actions — weapons & abilities", () => {
       (i) => i.characterId === characterId,
     )!;
     expect(inst.conditions.some((c) => c.condition === "guarded")).toBe(true);
+  });
+
+  it("afflicts a foe with a debuff (Snaring Vines → staggered)", async () => {
+    const { sessionId, characterId, foeId } = await freshFight("warden", "Ivy");
+    const { outcome } = await useAction({
+      sessionId,
+      attackerId: characterId,
+      kind: "ability",
+      ref: "snaring_vines",
+      targetId: foeId,
+    });
+    expect(outcome.kind).toBe("debuff");
+    expect(outcome.actionName).toBe("Snaring Vines");
+    expect(outcome.condition).toBe("staggered");
+    // The condition is persisted on the foe's creature instance.
+    const foe = (await listCreatureInstances(sessionId)).find((c) => c.id === foeId)!;
+    expect(foe.conditions.some((c) => c.condition === "staggered")).toBe(true);
   });
 
   it("heals the caster with a heal ability, capped at max HP", async () => {

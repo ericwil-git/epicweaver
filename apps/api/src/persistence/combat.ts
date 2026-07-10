@@ -149,6 +149,7 @@ export interface CreatureInstanceRecord {
   attackBonus: number;
   damageExpr: string;
   defeated: boolean;
+  conditions: ActiveCondition[];
 }
 
 export async function clearCreatureInstances(
@@ -193,11 +194,12 @@ export async function listCreatureInstances(
     attack_bonus: number | null;
     damage_expr: string | null;
     defeated: boolean;
+    conditions: ActiveCondition[] | null;
   }>(
     `select ci.id, ct.name, ci.current_hp, ci.max_hp, ct.base_hp, ct.movement, ct.defense,
             (ct.attack->>'attackBonus')::int as attack_bonus,
             ct.attack->>'damage' as damage_expr,
-            ci.defeated
+            ci.defeated, ci.conditions
        from creature_instance ci
        join creature_template ct on ct.id = ci.template_id
       where ci.session_id = $1`,
@@ -213,6 +215,7 @@ export async function listCreatureInstances(
     attackBonus: r.attack_bonus ?? 0,
     damageExpr: r.damage_expr ?? "1d6",
     defeated: r.defeated,
+    conditions: r.conditions ?? [],
   }));
 }
 
@@ -226,6 +229,18 @@ export async function updateCreatureHp(
   await client.query(
     `update creature_instance set current_hp = $2, defeated = $3 where id = $1`,
     [id, currentHp, defeated],
+  );
+}
+
+/** Persist the active-condition list on a creature instance (debuffs). */
+export async function updateCreatureConditions(
+  client: PoolClient,
+  id: string,
+  conditions: ActiveCondition[],
+): Promise<void> {
+  await client.query(
+    `update creature_instance set conditions = $2::jsonb where id = $1`,
+    [id, JSON.stringify(conditions)],
   );
 }
 

@@ -65,7 +65,9 @@ function effectSub(a: AbilityDef): string {
   }
   if (e.kind === "buff") {
     const rounds = e.durationRounds ? ` · ${e.durationRounds} rounds` : "";
-    return `Ward: ${e.condition ?? "guarded"}${rounds}`;
+    return e.target === "enemy"
+      ? `Afflict: ${e.condition ?? "staggered"}${rounds}`
+      : `Ward: ${e.condition ?? "guarded"}${rounds}`;
   }
   const bonus = e.toHitBonus ? ` · +${e.toHitBonus} hit` : "";
   return `${e.amount ?? "Attack"}${bonus}`;
@@ -85,6 +87,9 @@ function abilityActions(me: Character, spells: boolean): UsableAction[] {
 }
 
 function resultText(o: CombatActionOutcome): string {
+  if (o.kind === "debuff") {
+    return `☠️ ${o.actionName} — ${o.targetName} is ${o.condition ?? "afflicted"}.`;
+  }
   if (o.kind === "buff") {
     const self = o.targetName === o.actorName;
     return `🛡 ${o.actionName} — ${self ? "you are" : `${o.targetName} is`} ${o.condition ?? "warded"}.`;

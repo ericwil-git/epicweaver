@@ -223,7 +223,7 @@ export interface UseActionRequest {
 export interface CombatActionOutcome {
   actorName: string;
   actionName: string;
-  kind: "attack" | "heal" | "buff";
+  kind: "attack" | "heal" | "buff" | "debuff";
   targetName: string;
   hit?: boolean;
   critical?: boolean;

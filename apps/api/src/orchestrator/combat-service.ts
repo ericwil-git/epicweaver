@@ -32,6 +32,7 @@ import {
   advanceTurn as advanceTurnOrder,
   applyCondition,
   conditionDefenseBonus,
+  conditionRollPenalty,
   creatureStatsForTier,
   resolveAttack,
   resolveStat,
@@ -63,6 +64,7 @@ import {
   updateActiveTurn,
   updateCharacterInstanceConditions,
   updateCharacterInstanceHp,
+  updateCreatureConditions,
   updateCreatureHp,
 } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
@@ -71,6 +73,7 @@ import {
   formatAttackLine,
   formatBuffLine,
   formatConditionFadeLine,
+  formatDebuffLine,
   formatHealLine,
   formatOutcomeLine,
 } from "./combat-format.js";
@@ -171,7 +174,7 @@ async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
       attackBonus: cr.attackBonus,
       damageExpr: cr.damageExpr,
       defeated: cr.defeated,
-      conditions: [],
+      conditions: cr.conditions,
     });
   }
   return roster;
@@ -332,15 +335,25 @@ async function performAttack(
   attacker: Combatant,
   target: Combatant,
   profile: RulesProfile,
-  override?: { attackBonus?: StatValue; damageExpr?: string; actionLabel?: string },
+  override?: {
+    attackBonus?: StatValue;
+    damageExpr?: string;
+    actionLabel?: string;
+    /** A condition applied to the (creature) target on a hit — an attack rider. */
+    rider?: { condition: ConditionName; durationRounds: number | null };
+  },
 ): Promise<AttackResult> {
   // Enemy scaling is the difficulty dial: only creatures (foes) are scaled;
   // hero attacks are never touched by the profile.
   const isEnemy = attacker.kind === "creature";
   const resolvedBonus = resolveStat(override?.attackBonus ?? attacker.attackBonus);
-  const attackBonus = isEnemy
-    ? resolvedBonus.total + profile.enemyScaling.toHitModifier
-    : resolvedBonus.total;
+  // Debuffs on the attacker (e.g. "staggered") sap the to-hit; applied here at
+  // roll time so an expired condition (ticked off this turn) no longer bites.
+  const rollPenalty = conditionRollPenalty(attacker.conditions);
+  const attackBonus =
+    (isEnemy
+      ? resolvedBonus.total + profile.enemyScaling.toHitModifier
+      : resolvedBonus.total) + rollPenalty;
   const damageMultiplier = isEnemy ? profile.enemyScaling.damageMultiplier : 1;
 
   const res = resolveAttack(rng, {
@@ -395,6 +408,37 @@ async function performAttack(
       override?.actionLabel,
     ),
   );
+
+  // Attack rider: a hit that lands a status condition on a (surviving) foe.
+  if (
+    override?.rider &&
+    res.hit &&
+    !res.targetDefeated &&
+    target.kind === "creature"
+  ) {
+    const next = applyCondition(
+      target.conditions,
+      override.rider.condition,
+      override.rider.durationRounds,
+      attacker.id,
+    );
+    target.conditions = next;
+    await withTransaction((client) =>
+      updateCreatureConditions(client, target.id, next),
+    );
+    broadcastLine(
+      sessionId,
+      formatDebuffLine(
+        profile.presentation,
+        attacker.name,
+        override?.actionLabel ?? "the strike",
+        override.rider.condition,
+        target.name,
+        true,
+      ),
+    );
+  }
+
   const view = await buildCombatView(sessionId);
   if (view) broadcastCombat(sessionId, view);
   return res;
@@ -427,6 +471,21 @@ async function resolveTurnsUntilHero(
     if (!actor || actor.defeated) continue;
 
     if (actor.kind === "creature") {
+      // A foe's turn begins: tick its debuffs down first (an expired one no
+      // longer penalizes this attack), then it strikes the weakest hero.
+      if (actor.conditions.length > 0) {
+        const tick = tickEndOfTurn(actor.conditions);
+        actor.conditions = tick.conditions;
+        await withTransaction((client) =>
+          updateCreatureConditions(client, actor.id, tick.conditions),
+        );
+        for (const expired of tick.expired) {
+          broadcastLine(
+            sessionId,
+            formatConditionFadeLine(profile.presentation, actor.name, expired),
+          );
+        }
+      }
       const targets = livingHeroes(roster);
       if (targets.length === 0) {
         return endCombat(sessionId, formatOutcomeLine(profile.presentation, "defeat"));
@@ -654,7 +713,8 @@ export async function useAction(input: {
   let healTargetMode: "ally" | "self" = "self";
   let buffCondition: ConditionName | undefined;
   let buffDuration: number | null = null;
-  let buffTargetMode: "ally" | "self" = "self";
+  let buffTargetMode: "enemy" | "ally" | "self" = "self";
+  let attackRider: { condition: ConditionName; durationRounds: number | null } | undefined;
 
   if (input.kind === "weapon") {
     if (input.ref) {
@@ -690,14 +750,26 @@ export async function useAction(input: {
             ]
           : attacker.attackBonus;
       damageExpr = ability.effect.amount ?? attacker.damageExpr;
+      // An attack that also inflicts a status on hit (e.g. Shield Break → staggered).
+      if (ability.effect.condition) {
+        attackRider = {
+          condition: ability.effect.condition,
+          durationRounds: ability.effect.durationRounds ?? null,
+        };
+      }
     } else if (effectKind === "heal") {
       healExpr = ability.effect.amount ?? "1d6";
       healTargetMode = ability.effect.target === "ally" ? "ally" : "self";
     } else {
-      // buff
+      // buff / debuff — a condition granted to the target
       buffCondition = ability.effect.condition;
       buffDuration = ability.effect.durationRounds ?? null;
-      buffTargetMode = ability.effect.target === "ally" ? "ally" : "self";
+      buffTargetMode =
+        ability.effect.target === "enemy"
+          ? "enemy"
+          : ability.effect.target === "ally"
+            ? "ally"
+            : "self";
     }
   }
 
@@ -763,17 +835,25 @@ export async function useAction(input: {
     return { combat, outcome };
   }
 
-  // ---- Apply a buff / ward to an ally (or self) ----
+  // ---- Apply a buff (ally/self) or debuff (enemy) condition ----
   if (effectKind === "buff") {
     if (!buffCondition) {
-      throw new SessionError(`${label ?? "That ability"} has no ward to grant`, 400);
+      throw new SessionError(`${label ?? "That ability"} has no effect to apply`, 400);
     }
-    const buffTarget =
-      buffTargetMode === "ally" && input.targetId
+    const isDebuff = buffTargetMode === "enemy";
+    const buffTarget = isDebuff
+      ? input.targetId
+        ? roster.get(input.targetId)
+        : undefined
+      : buffTargetMode === "ally" && input.targetId
         ? roster.get(input.targetId)
         : attacker;
-    if (!buffTarget || buffTarget.kind !== "character") {
-      throw new SessionError("Invalid buff target", 409);
+    const wantKind = isDebuff ? "creature" : "character";
+    if (!buffTarget || buffTarget.kind !== wantKind || buffTarget.defeated) {
+      throw new SessionError(
+        isDebuff ? "Invalid target" : "Invalid buff target",
+        409,
+      );
     }
     const nextConditions = applyCondition(
       buffTarget.conditions,
@@ -782,37 +862,50 @@ export async function useAction(input: {
       attackerId,
     );
     await withTransaction(async (client) => {
-      await updateCharacterInstanceConditions(
-        client,
-        sessionId,
-        buffTarget.id,
-        nextConditions,
-      );
+      if (isDebuff) {
+        await updateCreatureConditions(client, buffTarget.id, nextConditions);
+      } else {
+        await updateCharacterInstanceConditions(
+          client,
+          sessionId,
+          buffTarget.id,
+          nextConditions,
+        );
+      }
       await appendEvent(client, sessionId, "action.resolved", {
         attackerId,
         targetId: buffTarget.id,
         action: label,
-        kind: "buff",
+        kind: isDebuff ? "debuff" : "buff",
         condition: buffCondition,
       });
     });
     buffTarget.conditions = nextConditions;
     broadcastLine(
       sessionId,
-      formatBuffLine(
-        profile.presentation,
-        attacker.name,
-        label ?? "a ward",
-        buffCondition,
-        buffTarget.name,
-      ),
+      isDebuff
+        ? formatDebuffLine(
+            profile.presentation,
+            attacker.name,
+            label ?? "a hex",
+            buffCondition,
+            buffTarget.name,
+            false,
+          )
+        : formatBuffLine(
+            profile.presentation,
+            attacker.name,
+            label ?? "a ward",
+            buffCondition,
+            buffTarget.name,
+          ),
     );
     const view = await buildCombatView(sessionId);
     if (view) broadcastCombat(sessionId, view);
     const outcome: CombatActionOutcome = {
       actorName: attacker.name,
-      actionName: label ?? "Ward",
-      kind: "buff",
+      actionName: label ?? (isDebuff ? "Hex" : "Ward"),
+      kind: isDebuff ? "debuff" : "buff",
       targetName: buffTarget.name,
       condition: buffCondition,
     };
@@ -834,6 +927,7 @@ export async function useAction(input: {
     attackBonus,
     damageExpr,
     actionLabel: label,
+    rider: attackRider,
   });
   const outcome: CombatActionOutcome = {
     actorName: attacker.name,

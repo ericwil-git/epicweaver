@@ -20,7 +20,7 @@
           "name": "Shield Break",
           "slot": "primary",
           "description": "Ignore partial cover; target becomes Staggered on hit.",
-          "effect": { "kind": "attack", "target": "enemy", "amount": "1d10+4", "toHitBonus": 1 }
+          "effect": { "kind": "attack", "target": "enemy", "amount": "1d10+4", "toHitBonus": 1, "condition": "staggered", "durationRounds": 1 }
         }
       ],
       "abilityChoices": [
@@ -286,7 +286,8 @@
           "id": "snaring_vines",
           "name": "Snaring Vines",
           "slot": "primary",
-          "description": "Target makes DT 13 Might save or becomes Slowed; creates difficult terrain."
+          "description": "Lash a foe with grasping vines: they are Staggered (-2 to rolls) for 2 rounds.",
+          "effect": { "kind": "buff", "target": "enemy", "condition": "staggered", "durationRounds": 2 }
         }
       ],
       "abilityChoices": [
