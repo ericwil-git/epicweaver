@@ -1110,3 +1110,368 @@ select {
     transition: none !important;
   }
 }
+
+/* =========================================================================
+   Player phone shell (§20.2 redesign) — one component set, two themes.
+   Grimoire (light, parchment/gold) ↔ Ember (dark, warm amber). The shared
+   legacy vars (--accent/--panel/--bg/--text) are re-mapped per theme so the
+   reused panels (combat, dice, DM controls) adopt the theme automatically.
+   ========================================================================= */
+.pshell {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  color: var(--p-ink);
+  background: var(--p-bg);
+}
+
+/* Ember (dark) */
+.pshell-dark {
+  --p-bg: #17110d;
+  --p-panel: #221812;
+  --p-panel2: #2a1f16;
+  --p-ink: #ecdcc4;
+  --p-ink-soft: #b7a785;
+  --p-accent: #e0a24b;
+  --p-accent2: #f0c778;
+  --p-accent-soft: rgba(224, 162, 75, 0.14);
+  --p-border: rgba(224, 162, 75, 0.24);
+  --p-delta: #7bd88f;
+  --accent: #e0a24b;
+  --panel: #221812;
+  --bg: #17110d;
+  --text: #ecdcc4;
+  background:
+    radial-gradient(900px 620px at 50% -8%, #241a10, #0d0906 62%, #080503);
+}
+
+/* Grimoire (light) */
+.pshell-light {
+  --p-bg: #efe4cc;
+  --p-panel: #f7efdd;
+  --p-panel2: #f0e4c9;
+  --p-ink: #43301c;
+  --p-ink-soft: #8a6f4c;
+  --p-accent: #9a5b1e;
+  --p-accent2: #c99742;
+  --p-accent-soft: rgba(154, 91, 30, 0.13);
+  --p-border: #d3bf98;
+  --p-delta: #2f8f4e;
+  --accent: #9a5b1e;
+  --panel: #f7efdd;
+  --bg: #efe4cc;
+  --text: #43301c;
+  color-scheme: light;
+  background:
+    radial-gradient(900px 620px at 50% -8%, #f6edd8, #e7dcc2 62%, #ddd0b4);
+}
+.pshell-light .stat-val,
+.pshell-light .combat-actions h3,
+.pshell-light .dice h3,
+.pshell-light .dm-panel-head h3 { color: var(--p-accent); }
+
+/* Header */
+.pshell-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--p-border);
+}
+.pshell-id h1 {
+  margin: 0;
+  font-family: "Fraunces", "Cinzel", serif;
+  font-weight: 600;
+  font-size: 1.3rem;
+  color: var(--p-ink);
+}
+.pshell-id p { margin: 2px 0 0; font-size: 0.8rem; color: var(--p-ink-soft); }
+.pshell-head-right { display: flex; align-items: center; gap: 12px; }
+.pshell-conn {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #b7a785;
+  box-shadow: 0 0 0 3px var(--p-accent-soft);
+}
+.pshell-conn.conn-open { background: #6bd08a; }
+.pshell-conn.conn-connecting,
+.pshell-conn.conn-reconnecting { background: #e0a24b; }
+.pshell-conn.conn-closed { background: #e05c5c; }
+.pshell-theme {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--p-border);
+  background: var(--p-panel);
+  color: var(--p-accent);
+  cursor: pointer;
+}
+.pshell-theme:hover { border-color: var(--p-accent); }
+
+/* Toasts + turn banner */
+.pshell-toast {
+  margin: 8px 12px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.pshell-toast.err { background: rgba(224, 92, 92, 0.16); color: #e58; border: 1px solid rgba(224, 92, 92, 0.4); }
+.pshell-toast.up {
+  color: #2a1e0e;
+  font-weight: 700;
+  background: linear-gradient(90deg, var(--p-accent2), var(--p-accent));
+  box-shadow: 0 4px 16px var(--p-accent-soft);
+}
+.pshell-turn {
+  margin: 8px 12px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--p-ink-soft);
+  background: var(--p-panel);
+  border: 1px solid var(--p-border);
+}
+.pshell-turn.your {
+  color: #2a1e0e;
+  font-weight: 700;
+  background: linear-gradient(90deg, var(--p-accent2), var(--p-accent));
+}
+
+/* Scrolling body */
+.pshell-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 14px 16px;
+  -webkit-overflow-scrolling: touch;
+}
+.pshell-empty {
+  text-align: center;
+  color: var(--p-ink-soft);
+  font-size: 0.9rem;
+  padding: 24px 8px;
+}
+.ptab { display: flex; flex-direction: column; gap: 10px; }
+.ptab-h {
+  margin: 8px 0 2px;
+  font-family: "Cinzel", "Fraunces", serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--p-accent);
+}
+.pmuted { margin: 0; font-size: 0.82rem; color: var(--p-ink-soft); }
+.pmuted.center { text-align: center; }
+.delta { color: var(--p-delta); font-style: normal; font-weight: 700; }
+
+/* Stat + attribute grids */
+.pstat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.pstat {
+  background: var(--p-panel);
+  border: 1px solid var(--p-border);
+  border-radius: 14px;
+  padding: 12px;
+  text-align: center;
+}
+.pstat b { display: block; font-size: 1.5rem; font-weight: 800; color: var(--p-accent); }
+.pstat b span { font-size: 0.9rem; font-weight: 600; color: var(--p-ink-soft); }
+.pstat em { font-style: normal; font-size: 0.72rem; letter-spacing: 0.04em; color: var(--p-ink-soft); text-transform: uppercase; }
+.pgear-note { margin: 0; font-size: 0.82rem; color: var(--p-ink-soft); }
+.pattr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pattr {
+  background: var(--p-panel);
+  border: 1px solid var(--p-border);
+  border-radius: 12px;
+  padding: 10px 6px;
+  text-align: center;
+}
+.pattr b { display: block; font-size: 1.25rem; font-weight: 800; color: var(--p-ink); }
+.pattr em { font-style: normal; font-size: 0.66rem; letter-spacing: 0.03em; color: var(--p-ink-soft); text-transform: capitalize; }
+
+/* XP bar */
+.pxp-track { height: 10px; border-radius: 6px; background: var(--p-accent-soft); overflow: hidden; }
+.pxp-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--p-accent), var(--p-accent2)); transition: width 0.5s ease; }
+
+/* Card list (spells / items / techniques) */
+.pcard-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pcard {
+  background: var(--p-panel);
+  border: 1px solid var(--p-border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.pcard-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pcard-top strong { font-size: 0.95rem; color: var(--p-ink); }
+.pcard p { margin: 4px 0 0; font-size: 0.82rem; color: var(--p-ink-soft); line-height: 1.45; }
+.ptag {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--p-ink-soft);
+  border: 1px solid var(--p-border);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.ptag.on { color: var(--p-accent); border-color: var(--p-accent); }
+.pcard-mods { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pmod {
+  font-size: 0.72rem;
+  color: var(--p-ink-soft);
+  background: var(--p-panel2);
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+.pmod.delta { color: var(--p-delta); }
+
+/* Move — D-pad */
+.pmove { align-items: center; }
+.pdpad {
+  display: grid;
+  grid-template-columns: repeat(3, 68px);
+  grid-template-rows: repeat(3, 68px);
+  gap: 8px;
+  margin: 8px auto;
+}
+.pdpad-btn {
+  border: 1px solid var(--p-border);
+  background: var(--p-panel);
+  color: var(--p-accent);
+  border-radius: 14px;
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: 0.12s;
+}
+.pdpad-btn:hover:not(:disabled) { border-color: var(--p-accent); background: var(--p-accent-soft); transform: translateY(-1px); }
+.pdpad-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.pdpad-hub {
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--p-accent-soft);
+  color: var(--p-accent);
+  font-weight: 800;
+  font-size: 1.3rem;
+}
+
+/* Hero tab */
+.phero-mode { display: flex; align-items: center; gap: 6px; }
+.pchip {
+  border: 1px solid var(--p-border);
+  background: var(--p-panel);
+  color: var(--p-ink-soft);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.pchip.on { background: var(--p-accent); color: var(--p-bg); border-color: var(--p-accent); }
+.pdm-toggle { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; color: var(--p-ink); }
+.pgrant { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pgrant li { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--p-panel); border: 1px solid var(--p-border); border-radius: 10px; padding: 8px 10px; }
+.pgrant li em { font-style: normal; color: var(--p-ink-soft); font-size: 0.78rem; }
+.pgrant-actions { display: flex; gap: 6px; }
+.pgrant-actions button { font-size: 0.76rem; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--p-border); background: var(--p-panel2); color: var(--p-ink); cursor: pointer; }
+.pnotes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--p-ink-soft); }
+
+/* Persistent DM chat + PTT dock */
+.pshell-dock {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-top: 1px solid var(--p-border);
+  background: var(--p-panel);
+}
+.pshell-whisper {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  color: var(--p-accent);
+  background: var(--p-accent-soft);
+  border-radius: 8px;
+  padding: 6px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pshell-voicenote { margin: 0 0 6px; font-size: 0.76rem; color: var(--p-ink-soft); }
+.pshell-dock-row { display: flex; align-items: center; gap: 8px; }
+.pshell-dock-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--p-border);
+  background: var(--p-bg);
+  color: var(--p-ink);
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+}
+.pshell-dock-row input::placeholder { color: var(--p-ink-soft); }
+.pshell-ptt {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--p-border);
+  background: var(--p-panel2);
+  color: var(--p-accent);
+  font-size: 1.1rem;
+  cursor: pointer;
+  touch-action: none;
+}
+.pshell-ptt.rec { background: #e05c5c; color: #fff; border-color: #e05c5c; animation: pulse 1s ease-in-out infinite; }
+.pshell-send {
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  background: var(--p-accent);
+  color: var(--p-bg);
+  cursor: pointer;
+}
+.pshell-send:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Bottom tab bar */
+.pshell-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  background: var(--p-panel);
+  border-top: 1px solid var(--p-border);
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+}
+.pshell-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 2px;
+  border: none;
+  background: none;
+  border-radius: 12px;
+  color: var(--p-ink-soft);
+  font-size: 0.62rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pshell-tab.active { color: var(--p-accent); background: var(--p-accent-soft); }
+
+/* Theme the reused panels inside the shell */
+.pshell .combat-actions,
+.pshell .dice,
+.pshell .dm-panel {
+  background: var(--p-panel);
+  border-radius: 12px;
+}

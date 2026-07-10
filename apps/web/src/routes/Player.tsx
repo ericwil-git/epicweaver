@@ -1,18 +1,62 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
+import type { AbilityDef, InventoryItem } from "@epicweaver/shared-types";
 import { useClientState, store } from "../lib/state-store.js";
 import { useRealtime } from "../lib/useRealtime.js";
 import { api } from "../lib/api-client.js";
 import { xpBarView } from "../lib/xp.js";
-import { startPtt, transcribe, playWhisperCue, startBrowserStt, sttBackendLikelyUnavailable, type PttRecorder, type BrowserSttSession } from "../lib/audio.js";
+import {
+  startPtt,
+  transcribe,
+  playWhisperCue,
+  startBrowserStt,
+  sttBackendLikelyUnavailable,
+  type PttRecorder,
+  type BrowserSttSession,
+} from "../lib/audio.js";
 import { DicePanel } from "../components/DicePanel.js";
 import { DMControls } from "../components/DMControls.js";
 import { CombatActions } from "../components/CombatActions.js";
 import { ConditionBadges } from "../components/ConditionBadges.js";
+import {
+  TAB_ORDER,
+  TAB_META,
+  SunIcon,
+  MoonIcon,
+  type PlayerTab,
+} from "../components/PlayerIcons.js";
+
+type Theme = "light" | "dark";
+const THEME_KEY = "ew-player-theme";
+const ATTRS = [
+  "might",
+  "agility",
+  "endurance",
+  "intellect",
+  "insight",
+  "presence",
+] as const;
+const DIRS = [
+  { key: "nw", label: "↖", word: "northwest", col: 1, row: 1 },
+  { key: "n", label: "↑", word: "north", col: 2, row: 1 },
+  { key: "ne", label: "↗", word: "northeast", col: 3, row: 1 },
+  { key: "w", label: "←", word: "west", col: 1, row: 2 },
+  { key: "e", label: "→", word: "east", col: 3, row: 2 },
+  { key: "sw", label: "↙", word: "southwest", col: 1, row: 3 },
+  { key: "s", label: "↓", word: "south", col: 2, row: 3 },
+  { key: "se", label: "↘", word: "southeast", col: 3, row: 3 },
+] as const;
+
+const sumMods = (mods?: { value: number }[]): number =>
+  (mods ?? []).reduce((n, m) => n + m.value, 0);
 
 /**
- * Player phone terminal (§20.2). Character sheet, dice, action buttons, private
- * messages, a push-to-talk shell (typed fallback), and a Human-DM toggle.
+ * Player phone terminal (§20.2) — phone-first tabbed shell.
+ *
+ * A Grimoire (light) / Ember (dark) theme toggle over one component set, a
+ * bottom tab bar (Stats · Spells · Items · Move · Combat · Hero), and a
+ * persistent DM chat + push-to-talk dock. All server plumbing (realtime,
+ * state-store, combat actions, dice, whispers, DM mode) is preserved.
  */
 export function PlayerRoute() {
   const { sessionId } = useParams();
@@ -36,15 +80,25 @@ export function PlayerRoute() {
   const levelUp = useClientState((s) => s.levelUp);
 
   const mine = characters.find((c) => c.name === nickname) ?? characters.at(-1) ?? null;
-  const isMyTurn = Boolean(
-    combat?.active && mine && combat.activeActorId === mine.id,
-  );
+  const isMyTurn = Boolean(combat?.active && mine && combat.activeActorId === mine.id);
   const activeName =
-    combat?.order.find((a) => a.actorId === combat.activeActorId)?.name ??
-    "another hero";
+    combat?.order.find((a) => a.actorId === combat.activeActorId)?.name ?? "another hero";
   const myConditions = mine
     ? combat?.order.find((a) => a.actorId === mine.id)?.conditions
     : undefined;
+
+  const [tab, setTab] = useState<PlayerTab>("stats");
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = typeof localStorage !== "undefined" ? localStorage.getItem(THEME_KEY) : null;
+    return saved === "light" || saved === "dark" ? saved : "dark";
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      /* storage may be unavailable */
+    }
+  }, [theme]);
 
   const [utterance, setUtterance] = useState("");
   const [isDm, setIsDm] = useState(false);
@@ -62,6 +116,11 @@ export function PlayerRoute() {
     prevWhisperCount.current = privateMessages.length;
   }, [privateMessages.length]);
 
+  // Jump to the Combat tab when the fight reaches this hero's turn.
+  useEffect(() => {
+    if (isMyTurn) setTab("combat");
+  }, [isMyTurn]);
+
   // Auto-dismiss the transient "not your turn" notice.
   useEffect(() => {
     if (!turnError) return;
@@ -70,8 +129,7 @@ export function PlayerRoute() {
   }, [turnError]);
 
   // Celebrate a level-up for a few seconds, then clear it.
-  const myLevelUp =
-    levelUp && mine && levelUp.characterId === mine.id ? levelUp : null;
+  const myLevelUp = levelUp && mine && levelUp.characterId === mine.id ? levelUp : null;
   useEffect(() => {
     if (!myLevelUp) return;
     playWhisperCue();
@@ -106,9 +164,32 @@ export function PlayerRoute() {
 
   // Show the XP bar only when the progression dial surfaces numbers; the family
   // (milestone) dial keeps XP hidden and celebrates level-ups instead.
-  const showXpBar =
-    rules?.progression === "xp" && rules?.presentation !== "family";
+  const showXpBar = rules?.progression === "xp" && rules?.presentation !== "family";
   const xp = mine ? xpBarView(mine.experience ?? 0) : null;
+
+  const spells = useMemo<AbilityDef[]>(
+    () => mine?.abilities.filter((a) => a.kind === "spell") ?? [],
+    [mine],
+  );
+  const techniques = useMemo<AbilityDef[]>(
+    () => mine?.abilities.filter((a) => a.kind !== "spell") ?? [],
+    [mine],
+  );
+  const equippedItems = useMemo<InventoryItem[]>(() => mine?.inventory ?? [], [mine]);
+  const defenseBonus = useMemo(
+    () =>
+      equippedItems
+        .filter((i) => i.equipped)
+        .reduce((n, i) => n + sumMods(i.defenseModifiers), 0),
+    [equippedItems],
+  );
+  const attackBonus = useMemo(
+    () =>
+      equippedItems
+        .filter((i) => i.equipped)
+        .reduce((n, i) => n + sumMods(i.attackModifiers), 0),
+    [equippedItems],
+  );
 
   async function startTalking() {
     setVoiceNote(null);
@@ -144,9 +225,7 @@ export function PlayerRoute() {
           "This browser has no speech engine — open the player in Chrome or Edge for voice, or just type.",
         );
       } else if (err === "not-allowed" || err === "service-not-allowed") {
-        setVoiceNote(
-          "Microphone blocked — allow mic access for this site, then reload.",
-        );
+        setVoiceNote("Microphone blocked — allow mic access for this site, then reload.");
       } else if (err === "audio-capture") {
         setVoiceNote(
           "No microphone detected — check your input device in system sound settings.",
@@ -175,11 +254,10 @@ export function PlayerRoute() {
     }
   }
 
-  function sendUtterance() {
-    if (!sessionId || !utterance.trim()) return;
+  function sendText(text: string) {
+    if (!sessionId || !text.trim()) return;
     // Combat is turn-based. Keep turn order, but let the ACTIVE hero type or
-    // speak a creative action (the Attack buttons remain the quick mechanical
-    // path). Only block when it isn't this player's turn.
+    // speak a creative action. Only block when it isn't this player's turn.
     if (combat?.active && !isMyTurn) {
       setTurnError(`⏳ Not your turn — wait for ${activeName}.`);
       return;
@@ -187,9 +265,18 @@ export function PlayerRoute() {
     clientRef.current?.send({
       type: "player.utterance",
       sessionId,
-      payload: { text: utterance.trim(), source: "typed" },
+      payload: { text: text.trim(), source: "typed" },
     });
+  }
+
+  function sendUtterance() {
+    if (!utterance.trim()) return;
+    sendText(utterance);
     setUtterance("");
+  }
+
+  function moveDir(word: string) {
+    sendText(`I move ${word}.`);
   }
 
   function toggleDm() {
@@ -203,241 +290,393 @@ export function PlayerRoute() {
     });
   }
 
+  const latestWhisper = privateMessages.at(-1) ?? null;
+
   return (
-    <main className="screen player">
-      <header className="player-header">
-        <div>
+    <main className={`pshell ${theme === "light" ? "pshell-light" : "pshell-dark"}`}>
+      <header className="pshell-head">
+        <div className="pshell-id">
           <h1>{mine?.name ?? nickname}</h1>
-          {mine && <p className="archetype">{mine.archetype}</p>}
+          {mine && (
+            <p>
+              {mine.archetype} · Lv {mine.level}
+            </p>
+          )}
         </div>
-        <span className={`badge conn-${connection}`}>{connection}</span>
+        <div className="pshell-head-right">
+          <span className={`pshell-conn conn-${connection}`} title={connection} />
+          <button
+            type="button"
+            className="pshell-theme"
+            onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+            title={theme === "light" ? "Switch to Ember (dark)" : "Switch to Grimoire (light)"}
+            aria-label="Toggle theme"
+          >
+            {theme === "light" ? <MoonIcon /> : <SunIcon />}
+          </button>
+        </div>
       </header>
 
       {turnError && (
-        <div className="turn-toast" role="alert">
+        <div className="pshell-toast err" role="alert">
           {turnError}
         </div>
       )}
-
       {myLevelUp && (
-        <div className="levelup-toast" role="status" aria-live="polite">
-          <span className="levelup-star">⭐</span>
-          <span>
-            Level up! You reached <strong>Level {myLevelUp.toLevel}</strong>
-            {myLevelUp.hpGain > 0 ? ` (+${myLevelUp.hpGain} HP)` : ""}
-          </span>
+        <div className="pshell-toast up" role="status" aria-live="polite">
+          <span className="levelup-star">⭐</span> Level up! You reached{" "}
+          <strong>Level {myLevelUp.toLevel}</strong>
+          {myLevelUp.hpGain > 0 ? ` (+${myLevelUp.hpGain} HP)` : ""}
         </div>
       )}
 
       {combat?.active && (
-        <section
-          className={isMyTurn ? "turn-banner your-turn" : "turn-banner"}
-          aria-live="polite"
-        >
+        <div className={isMyTurn ? "pshell-turn your" : "pshell-turn"} aria-live="polite">
           {isMyTurn
             ? "⚔️ It's your turn!"
-            : `Round ${combat.round} · waiting for ${
-                combat.order.find((a) => a.actorId === combat.activeActorId)
-                  ?.name ?? "…"
-              }`}
-        </section>
+            : `Round ${combat.round} · waiting for ${activeName}`}
+        </div>
       )}
 
-      {isMyTurn && mine && (
-        <CombatActions
-          sessionId={sessionId}
-          me={mine}
-          combat={combat!}
-          onError={setTurnError}
-        />
-      )}
+      <section className="pshell-body">
+        {!mine && <p className="pshell-empty">Waiting for your character…</p>}
 
-      {mine && (
-        <section className="sheet">
-          <div className="stat">
-            <span className="stat-val">Lv {mine.level}</span>
-            <span className="stat-label">Level</span>
-          </div>
-          <div className="stat">
-            <span className="stat-val">
-              {mine.currentHp}/{mine.maxHp}
-            </span>
-            <span className="stat-label">HP</span>
-          </div>
-          <div className="stat">
-            <span className="stat-val">{mine.defense}</span>
-            <span className="stat-label">Defense</span>
-          </div>
-          <div className="stat">
-            <span className="stat-val">{mine.movement}</span>
-            <span className="stat-label">Move</span>
-          </div>
-        </section>
-      )}
+        {mine && tab === "stats" && (
+          <div className="ptab">
+            <div className="pstat-grid">
+              <div className="pstat">
+                <b>
+                  {mine.currentHp}
+                  <span>/{mine.maxHp}</span>
+                </b>
+                <em>Health</em>
+              </div>
+              <div className="pstat">
+                <b>
+                  {mine.defense}
+                  {defenseBonus > 0 && <i className="delta"> +{defenseBonus}</i>}
+                </b>
+                <em>Defense</em>
+              </div>
+              <div className="pstat">
+                <b>{mine.movement}</b>
+                <em>Move</em>
+              </div>
+              <div className="pstat">
+                <b>Lv {mine.level}</b>
+                <em>Level</em>
+              </div>
+            </div>
 
-      {mine && myConditions && myConditions.length > 0 && (
-        <section className="sheet-conditions" aria-label="Status effects">
-          <ConditionBadges conditions={myConditions} />
-        </section>
-      )}
+            {attackBonus > 0 && (
+              <p className="pgear-note">
+                Equipped weapons grant <i className="delta">+{attackBonus}</i> to attack.
+              </p>
+            )}
 
-      {mine && showXpBar && xp && (
-        <section className="xp-bar" aria-label="Experience">
-          <div className="xp-track">
-            <div
-              className="xp-fill"
-              style={{ width: `${Math.round(xp.progress * 100)}%` }}
+            <h3 className="ptab-h">Attributes</h3>
+            <div className="pattr-grid">
+              {ATTRS.map((a) => (
+                <div className="pattr" key={a}>
+                  <b>{mine.attributes[a]}</b>
+                  <em>{a}</em>
+                </div>
+              ))}
+            </div>
+
+            {myConditions && myConditions.length > 0 && (
+              <>
+                <h3 className="ptab-h">Conditions</h3>
+                <ConditionBadges conditions={myConditions} />
+              </>
+            )}
+
+            {showXpBar && xp && (
+              <>
+                <h3 className="ptab-h">Experience</h3>
+                <div className="pxp-track">
+                  <div
+                    className="pxp-fill"
+                    style={{ width: `${Math.round(xp.progress * 100)}%` }}
+                  />
+                </div>
+                <p className="pmuted">
+                  {xp.atMax
+                    ? `Level ${xp.level} · max level`
+                    : `Level ${xp.level} · ${xp.xpToNext} XP to level ${xp.level + 1}`}
+                </p>
+              </>
+            )}
+          </div>
+        )}
+
+        {mine && tab === "spells" && (
+          <div className="ptab">
+            <h3 className="ptab-h">Spells</h3>
+            {spells.length === 0 ? (
+              <p className="pshell-empty">No spells known. Check Combat for your techniques.</p>
+            ) : (
+              <ul className="pcard-list">
+                {spells.map((a) => (
+                  <li key={a.id} className="pcard">
+                    <div className="pcard-top">
+                      <strong>{a.name}</strong>
+                      {a.slot && <span className="ptag">{a.slot}</span>}
+                    </div>
+                    {a.description && <p>{a.description}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {mine && tab === "items" && (
+          <div className="ptab">
+            <h3 className="ptab-h">Inventory</h3>
+            {equippedItems.length === 0 ? (
+              <p className="pshell-empty">Your pack is empty.</p>
+            ) : (
+              <ul className="pcard-list">
+                {equippedItems.map((i) => {
+                  const atk = sumMods(i.attackModifiers);
+                  const def = sumMods(i.defenseModifiers);
+                  return (
+                    <li key={i.id} className="pcard">
+                      <div className="pcard-top">
+                        <strong>
+                          {i.name}
+                          {i.quantity > 1 && <span className="pmuted"> ×{i.quantity}</span>}
+                        </strong>
+                        {i.equipped && <span className="ptag on">equipped</span>}
+                      </div>
+                      {i.description && <p>{i.description}</p>}
+                      <div className="pcard-mods">
+                        {i.damage && <span className="pmod">{i.damage} dmg</span>}
+                        {atk > 0 && <span className="pmod delta">+{atk} attack</span>}
+                        {def > 0 && <span className="pmod delta">+{def} defense</span>}
+                        {i.range && <span className="pmod">{i.range}</span>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {mine && tab === "move" && (
+          <div className="ptab pmove">
+            <h3 className="ptab-h">Movement</h3>
+            <p className="pmuted">
+              {combat?.active
+                ? isMyTurn
+                  ? `Up to ${mine.movement} tiles this turn.`
+                  : `Waiting for ${activeName}.`
+                : `Roam freely — up to ${mine.movement} tiles.`}
+            </p>
+            <div className="pdpad">
+              {DIRS.map((d) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  className="pdpad-btn"
+                  style={{ gridColumn: d.col, gridRow: d.row }}
+                  onClick={() => moveDir(d.word)}
+                  disabled={phase === null || (combat?.active && !isMyTurn)}
+                  aria-label={`Move ${d.word}`}
+                >
+                  {d.label}
+                </button>
+              ))}
+              <div className="pdpad-hub" style={{ gridColumn: 2, gridRow: 2 }}>
+                {mine.movement}
+              </div>
+            </div>
+            <p className="pmuted center">Tap a direction to move; the DM narrates the result.</p>
+          </div>
+        )}
+
+        {mine && tab === "combat" && (
+          <div className="ptab">
+            {isMyTurn ? (
+              <CombatActions
+                sessionId={sessionId}
+                me={mine}
+                combat={combat!}
+                onError={setTurnError}
+              />
+            ) : (
+              <p className="pshell-empty">
+                {combat?.active
+                  ? `Round ${combat.round} · waiting for ${activeName}.`
+                  : "No battle underway. Roll dice below or describe your action."}
+              </p>
+            )}
+
+            {techniques.length > 0 && (
+              <>
+                <h3 className="ptab-h">Techniques</h3>
+                <ul className="pcard-list">
+                  {techniques.map((a) => (
+                    <li key={a.id} className="pcard">
+                      <div className="pcard-top">
+                        <strong>{a.name}</strong>
+                        {a.slot && <span className="ptag">{a.slot}</span>}
+                      </div>
+                      {uiMode === "tactical" && a.description && <p>{a.description}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            <h3 className="ptab-h">Dice</h3>
+            <DicePanel
+              onRoll={(_faces, value, source) => {
+                if (!sessionId) return;
+                clientRef.current?.send({
+                  type: "roll.submit",
+                  sessionId,
+                  payload: { rollId: `roll_${Date.now()}`, source, value },
+                });
+              }}
             />
           </div>
-          <p className="xp-caption">
-            {xp.atMax
-              ? `Level ${xp.level} · max level`
-              : `Level ${xp.level} · ${xp.xpToNext} XP to level ${xp.level + 1}`}
+        )}
+
+        {mine && tab === "hero" && (
+          <div className="ptab">
+            <h3 className="ptab-h">{mine.name}</h3>
+            <p className="pmuted">
+              {mine.archetype} · Level {mine.level}
+            </p>
+
+            <div className="phero-mode">
+              <span className="pmuted">Detail:</span>
+              <button
+                type="button"
+                className={uiMode === "simple" ? "pchip on" : "pchip"}
+                onClick={() => setUiMode("simple")}
+              >
+                Simple
+              </button>
+              <button
+                type="button"
+                className={uiMode === "tactical" ? "pchip on" : "pchip"}
+                onClick={() => setUiMode("tactical")}
+              >
+                Tactical
+              </button>
+            </div>
+
+            <label className="pdm-toggle">
+              <input type="checkbox" checked={isDm} onChange={toggleDm} />
+              Human-DM mode
+            </label>
+
+            {isDm && sessionId && <DMControls sessionId={sessionId} client={clientRef.current} />}
+
+            {isDm && sessionId && characters.length > 0 && (
+              <>
+                <h3 className="ptab-h">Grant XP</h3>
+                <ul className="pgrant">
+                  {characters.map((c) => (
+                    <li key={c.id}>
+                      <span>
+                        {c.name} <em>Lv {c.level}</em>
+                      </span>
+                      <span className="pgrant-actions">
+                        <button
+                          type="button"
+                          disabled={grantBusy === c.id}
+                          onClick={() => void grantXp(c.id, 100)}
+                        >
+                          +100 XP
+                        </button>
+                        <button
+                          type="button"
+                          disabled={grantBusy === c.id}
+                          onClick={() => void grantLevel(c.id)}
+                        >
+                          Level up
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {notifications.length > 0 && (
+              <>
+                <h3 className="ptab-h">Recent</h3>
+                <ul className="pnotes">
+                  {notifications.slice(-4).map((n, i) => (
+                    <li key={i}>{n}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Persistent DM chat + push-to-talk dock */}
+      <div className="pshell-dock">
+        {latestWhisper && (
+          <p className="pshell-whisper" title="Private message from the DM">
+            🔮 {latestWhisper}
           </p>
-        </section>
-      )}
-
-      {mine && (
-        <section className="abilities">
-          <h3>Abilities</h3>
-          <ul>
-            {mine.abilities.map((a) => (
-              <li key={a.id}>
-                <strong>{a.name}</strong>
-                {uiMode === "tactical" && (
-                  <>
-                    {" "}
-                    <em>{a.slot}</em>
-                    <span>{a.description}</span>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <DicePanel
-        onRoll={(_faces, value, source) => {
-          if (!sessionId) return;
-          clientRef.current?.send({
-            type: "roll.submit",
-            sessionId,
-            payload: { rollId: `roll_${Date.now()}`, source, value },
-          });
-        }}
-      />
-
-      <section className="ptt">
-        <h3>Speak or type</h3>
-        <div className="ptt-row">
+        )}
+        {voiceNote && <p className="pshell-voicenote">{voiceNote}</p>}
+        <div className="pshell-dock-row">
           <input
             value={utterance}
             onChange={(e) => setUtterance(e.target.value)}
-            placeholder="I move to the fallen pillar and attack…"
+            placeholder="Speak to the DM…"
             onKeyDown={(e) => e.key === "Enter" && sendUtterance()}
           />
-          <button type="button" onClick={sendUtterance} disabled={phase === null}>
+          <button
+            type="button"
+            className={recording ? "pshell-ptt rec" : "pshell-ptt"}
+            onPointerDown={startTalking}
+            onPointerUp={stopTalking}
+            onPointerLeave={() => recording && stopTalking()}
+            aria-label="Hold to talk"
+          >
+            {recording ? "●" : "🎙"}
+          </button>
+          <button
+            type="button"
+            className="pshell-send"
+            onClick={sendUtterance}
+            disabled={phase === null}
+          >
             Send
           </button>
         </div>
-        <button
-          type="button"
-          className={recording ? "ptt-hold recording" : "ptt-hold"}
-          onPointerDown={startTalking}
-          onPointerUp={stopTalking}
-          onPointerLeave={() => recording && stopTalking()}
-        >
-          {recording ? "● Listening… release to send" : "🎙 Hold to talk"}
-        </button>
-        {sttBackendLikelyUnavailable() && (
-          <p className="hint">
-            Voice input needs Chrome, Edge, or Safari — this embedded browser has no
-            speech engine. Typing works everywhere.
-          </p>
-        )}
-        {voiceNote && <p className="hint">{voiceNote}</p>}
-      </section>
+      </div>
 
-      {privateMessages.length > 0 && (
-        <section className="whispers">
-          <h3>Private</h3>
-          <ul>
-            {privateMessages.map((m, i) => (
-              <li key={i}>{m}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {notifications.length > 0 && (
-        <section className="notifications">
-          <ul>
-            {notifications.slice(-3).map((n, i) => (
-              <li key={i}>{n}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {isDm && sessionId && (
-        <DMControls sessionId={sessionId} client={clientRef.current} />
-      )}
-
-      {isDm && sessionId && characters.length > 0 && (
-        <section className="grant-xp">
-          <h3>Grant XP</h3>
-          <ul>
-            {characters.map((c) => (
-              <li key={c.id}>
-                <span className="grant-name">
-                  {c.name} <em>Lv {c.level}</em>
-                </span>
-                <span className="grant-actions">
-                  <button
-                    type="button"
-                    disabled={grantBusy === c.id}
-                    onClick={() => void grantXp(c.id, 100)}
-                  >
-                    +100 XP
-                  </button>
-                  <button
-                    type="button"
-                    disabled={grantBusy === c.id}
-                    onClick={() => void grantLevel(c.id)}
-                  >
-                    Level up
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <footer className="player-footer">
-        <div className="ui-mode">
-          <span className="hint">View:</span>
-          <button
-            type="button"
-            className={uiMode === "simple" ? "mode-btn active" : "mode-btn"}
-            onClick={() => setUiMode("simple")}
-          >
-            Simple
-          </button>
-          <button
-            type="button"
-            className={uiMode === "tactical" ? "mode-btn active" : "mode-btn"}
-            onClick={() => setUiMode("tactical")}
-          >
-            Tactical
-          </button>
-        </div>
-        <label className="dm-toggle">
-          <input type="checkbox" checked={isDm} onChange={toggleDm} />
-          Human-DM mode
-        </label>
-      </footer>
+      {/* Bottom tab bar */}
+      <nav className="pshell-tabs" aria-label="Player sections">
+        {TAB_ORDER.map((t) => {
+          const { label, Icon } = TAB_META[t];
+          const active = tab === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              className={active ? "pshell-tab active" : "pshell-tab"}
+              onClick={() => setTab(t)}
+              aria-current={active ? "page" : undefined}
+            >
+              <Icon size={22} />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </main>
   );
 }
