@@ -31,14 +31,16 @@ import {
   abilityModifier,
   advanceTurn as advanceTurnOrder,
   applyCondition,
+  conditionAttackModifier,
+  conditionDamageModifier,
   conditionDefenseBonus,
-  conditionRollPenalty,
   creatureStatsForTier,
   resolveAttack,
   resolveStat,
   rollDamage,
   rollInitiative,
   tickEndOfTurn,
+  tickStartOfTurn,
   toModifiers,
   type InitiativeActor,
 } from "@epicweaver/rules-engine";
@@ -73,6 +75,7 @@ import {
   formatAttackLine,
   formatBuffLine,
   formatConditionFadeLine,
+  formatConditionTickLine,
   formatDebuffLine,
   formatHealLine,
   formatOutcomeLine,
@@ -347,9 +350,9 @@ async function performAttack(
   // hero attacks are never touched by the profile.
   const isEnemy = attacker.kind === "creature";
   const resolvedBonus = resolveStat(override?.attackBonus ?? attacker.attackBonus);
-  // Debuffs on the attacker (e.g. "staggered") sap the to-hit; applied here at
-  // roll time so an expired condition (ticked off this turn) no longer bites.
-  const rollPenalty = conditionRollPenalty(attacker.conditions);
+  // Conditions on the attacker (staggered/frightened/prone/hidden…) shift the
+  // to-hit; applied here at roll time so an expired condition no longer bites.
+  const rollPenalty = conditionAttackModifier(attacker.conditions);
   const attackBonus =
     (isEnemy
       ? resolvedBonus.total + profile.enemyScaling.toHitModifier
@@ -364,6 +367,8 @@ async function performAttack(
     targetDefense: target.defense,
     targetHp: target.currentHp,
     damageMultiplier,
+    // Weakened (and kin) soften the attacker's blows.
+    flatDamageModifier: conditionDamageModifier(attacker.conditions),
   });
 
   await withTransaction(async (client) => {
@@ -470,22 +475,28 @@ async function resolveTurnsUntilHero(
     const actor = roster.get(current);
     if (!actor || actor.defeated) continue;
 
-    if (actor.kind === "creature") {
-      // A foe's turn begins: tick its debuffs down first (an expired one no
-      // longer penalizes this attack), then it strikes the weakest hero.
-      if (actor.conditions.length > 0) {
-        const tick = tickEndOfTurn(actor.conditions);
-        actor.conditions = tick.conditions;
-        await withTransaction((client) =>
-          updateCreatureConditions(client, actor.id, tick.conditions),
+    // Start of this actor's turn: apply ongoing damage (bleeding), then tick
+    // durations down and announce anything that has run out. Symmetric for
+    // heroes and foes.
+    await tickConditionsAtTurnStart(sessionId, actor, profile);
+    if (actor.defeated) {
+      // Bled out on their own turn. End combat if a whole side is down;
+      // otherwise skip this actor and keep advancing.
+      if (actor.kind === "creature" && livingCreatures(roster).length === 0) {
+        const view = await endCombat(
+          sessionId,
+          formatOutcomeLine(profile.presentation, "victory"),
         );
-        for (const expired of tick.expired) {
-          broadcastLine(
-            sessionId,
-            formatConditionFadeLine(profile.presentation, actor.name, expired),
-          );
-        }
+        await awardVictoryXp(sessionId, roster);
+        return view;
       }
+      if (actor.kind === "character" && livingHeroes(roster).length === 0) {
+        return endCombat(sessionId, formatOutcomeLine(profile.presentation, "defeat"));
+      }
+      continue;
+    }
+
+    if (actor.kind === "creature") {
       const targets = livingHeroes(roster);
       if (targets.length === 0) {
         return endCombat(sessionId, formatOutcomeLine(profile.presentation, "defeat"));
@@ -498,26 +509,7 @@ async function resolveTurnsUntilHero(
       continue;
     }
 
-    // Living hero — their turn begins. First tick down any active buffs/debuffs
-    // and announce the ones that have run out.
-    if (actor.conditions.length > 0) {
-      const tick = tickEndOfTurn(actor.conditions);
-      await withTransaction((client) =>
-        updateCharacterInstanceConditions(
-          client,
-          sessionId,
-          current!,
-          tick.conditions,
-        ),
-      );
-      for (const expired of tick.expired) {
-        broadcastLine(
-          sessionId,
-          formatConditionFadeLine(profile.presentation, actor.name, expired),
-        );
-      }
-    }
-
+    // Living hero — their turn begins.
     await withTransaction(async (client) => {
       await updateActiveTurn(client, sessionId, current!, currentRound);
       await appendEvent(client, sessionId, "turn.advanced", {
@@ -534,6 +526,56 @@ async function resolveTurnsUntilHero(
 
   // No living hero found — end in defeat as a safety net.
   return endCombat(sessionId, formatOutcomeLine(profile.presentation, "defeat"));
+}
+
+/**
+ * Apply an actor's start-of-turn condition effects: ongoing damage (bleeding),
+ * then decrement durations and expire anything that has run out. Mutates the
+ * combatant (HP / defeated / conditions) and persists + broadcasts.
+ */
+async function tickConditionsAtTurnStart(
+  sessionId: string,
+  actor: Combatant,
+  profile: RulesProfile,
+): Promise<void> {
+  if (actor.conditions.length === 0) return;
+
+  // 1. Ongoing damage (e.g. bleeding).
+  const start = tickStartOfTurn(actor.conditions);
+  if (start.damage > 0 && !actor.defeated) {
+    const after = Math.max(0, actor.currentHp - start.damage);
+    const defeated = after <= 0;
+    await withTransaction(async (client) => {
+      if (actor.kind === "creature") {
+        await updateCreatureHp(client, actor.id, after, defeated);
+      } else {
+        await updateCharacterInstanceHp(client, sessionId, actor.id, after, defeated);
+      }
+    });
+    actor.currentHp = after;
+    actor.defeated = defeated;
+    broadcastLine(
+      sessionId,
+      formatConditionTickLine(profile.presentation, actor.name, start.damage),
+    );
+    const view = await buildCombatView(sessionId);
+    if (view) broadcastCombat(sessionId, view);
+  }
+
+  // 2. Duration decrement + expiry.
+  const end = tickEndOfTurn(actor.conditions);
+  await withTransaction((client) =>
+    actor.kind === "creature"
+      ? updateCreatureConditions(client, actor.id, end.conditions)
+      : updateCharacterInstanceConditions(client, sessionId, actor.id, end.conditions),
+  );
+  actor.conditions = end.conditions;
+  for (const expired of end.expired) {
+    broadcastLine(
+      sessionId,
+      formatConditionFadeLine(profile.presentation, actor.name, expired),
+    );
+  }
 }
 
 /**

@@ -89,12 +89,48 @@ export function tickEndOfTurn(conditions: ActiveCondition[]): TickResult {
   return { conditions: nextConditions, damage: 0, expired };
 }
 
-/** Roll-modifier penalty imposed by a condition on general rolls (§12.7). */
+/** Roll-modifier penalty imposed by a condition on general (non-attack) rolls. */
 export function conditionRollPenalty(conditions: ActiveCondition[]): number {
   return hasCondition(conditions, "staggered") ? -2 : 0;
 }
 
-/** Defense bonus granted by conditions like Guarded (§12.7). */
+/**
+ * The mechanical combat modifiers each condition applies to its bearer (§12.7).
+ * `attack` shifts the bearer's attack rolls, `defense` shifts the bearer's own
+ * Defense (as a target), and `damage` shifts the bearer's damage output.
+ * Bleeding deals set damage per turn instead (see {@link tickStartOfTurn}).
+ */
+const CONDITION_EFFECTS: Record<
+  ConditionName,
+  { attack?: number; defense?: number; damage?: number }
+> = {
+  guarded: { defense: 2 }, // braced: harder to hit
+  staggered: { attack: -2 }, // off-balance: worse to-hit
+  frightened: { attack: -2 }, // shaken: worse to-hit
+  slowed: { attack: -1 }, // sluggish: slightly worse to-hit (movement TBD)
+  prone: { attack: -2, defense: -2 }, // clumsy AND an easier target
+  hidden: { attack: 2 }, // striking unseen: better to-hit
+  weakened: { damage: -2 }, // feeble: softer blows
+  bleeding: {}, // damage-over-time, handled by tickStartOfTurn
+};
+
+const sumEffect = (
+  conditions: ActiveCondition[],
+  key: "attack" | "defense" | "damage",
+): number =>
+  conditions.reduce((sum, c) => sum + (CONDITION_EFFECTS[c.condition][key] ?? 0), 0);
+
+/** Net modifier to the bearer's ATTACK rolls from all active conditions. */
+export function conditionAttackModifier(conditions: ActiveCondition[]): number {
+  return sumEffect(conditions, "attack");
+}
+
+/** Net modifier to the bearer's Defense from all active conditions (Guarded +2, Prone −2). */
 export function conditionDefenseBonus(conditions: ActiveCondition[]): number {
-  return hasCondition(conditions, "guarded") ? 2 : 0;
+  return sumEffect(conditions, "defense");
+}
+
+/** Net flat modifier to the bearer's damage output (Weakened −2). */
+export function conditionDamageModifier(conditions: ActiveCondition[]): number {
+  return sumEffect(conditions, "damage");
 }

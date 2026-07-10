@@ -17,11 +17,13 @@ import {
   transitionPhase,
 } from "./session-service.js";
 import { startCombat, useAction } from "./combat-service.js";
+import { advanceCombatTurn } from "./combat-service.js";
 import { withTransaction, closePool } from "../persistence/db.js";
 import {
   listCharacterInstances,
   listCreatureInstances,
   updateCharacterInstanceHp,
+  updateCreatureConditions,
 } from "../persistence/combat.js";
 
 const HAS_DB = Boolean(process.env.DATABASE_URL);
@@ -170,6 +172,26 @@ d("Combat actions — weapons & abilities", () => {
     // The condition is persisted on the foe's creature instance.
     const foe = (await listCreatureInstances(sessionId)).find((c) => c.id === foeId)!;
     expect(foe.conditions.some((c) => c.condition === "staggered")).toBe(true);
+  });
+
+  it("bleeding deals damage at the start of the afflicted foe's turn", async () => {
+    const { sessionId, foeId } = await freshFight("guardian", "Jax");
+    // Afflict a foe with bleeding directly, then pass the hero's turn so the
+    // round comes around to the foe (its bleed ticks at its own turn start).
+    await withTransaction((client) =>
+      updateCreatureConditions(client, foeId!, [
+        { condition: "bleeding", remainingRounds: 2, tickDamage: 2 },
+      ]),
+    );
+    const before = (await listCreatureInstances(sessionId)).find((c) => c.id === foeId)!;
+    await advanceCombatTurn(sessionId);
+    const after = (await listCreatureInstances(sessionId)).find((c) => c.id === foeId)!;
+    // Foes never damage each other, so the only change to this foe's HP is its
+    // own bleed (the hero is HP-buffered and can't be reached to skew it).
+    expect(after.currentHp).toBe(before.currentHp - 2);
+    expect(
+      after.conditions.find((c) => c.condition === "bleeding")?.remainingRounds,
+    ).toBe(1);
   });
 
   it("heals the caster with a heal ability, capped at max HP", async () => {

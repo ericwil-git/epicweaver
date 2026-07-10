@@ -53,6 +53,8 @@ export interface AttackInput {
   bias?: RollBias;
   /** Multiplier applied to rolled damage before it lands (enemy scaling). Default 1. */
   damageMultiplier?: number;
+  /** Flat damage adjustment applied after the multiplier (e.g. Weakened −2). Default 0. */
+  flatDamageModifier?: number;
 }
 
 /**
@@ -82,6 +84,10 @@ export function resolveAttack(rng: Rng, input: AttackInput): AttackResult {
     const mult = input.damageMultiplier ?? 1;
     if (mult !== 1) {
       damageRolled = Math.max(0, Math.round(damageRolled * mult));
+    }
+    const flat = input.flatDamageModifier ?? 0;
+    if (flat !== 0) {
+      damageRolled = Math.max(0, damageRolled + flat);
     }
   }
 

@@ -554,8 +554,8 @@
           "id": "backstab",
           "name": "Backstab",
           "slot": "primary",
-          "description": "Add +2d6 when an ally is adjacent to your target, or when you strike from Hidden.",
-          "effect": { "kind": "attack", "target": "enemy", "amount": "3d6+2", "toHitBonus": 2 }
+          "description": "A deep, precise cut: heavy damage, and the wound bleeds for 2 rounds.",
+          "effect": { "kind": "attack", "target": "enemy", "amount": "3d6+2", "toHitBonus": 2, "condition": "bleeding", "durationRounds": 2 }
         },
         {
           "id": "cunning_action",

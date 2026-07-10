@@ -95,4 +95,32 @@ describe("resolveAttack", () => {
     }
     expect(sawDefeat).toBe(true);
   });
+
+  it("applies a flat damage modifier (Weakened) on a hit, floored at 0", () => {
+    // Compare the same seed with and without the −3 flat modifier on a hit.
+    for (let seed = 0; seed < 500; seed += 1) {
+      const base = resolveAttack(new SeededRng(seed), {
+        attackerId: "atk",
+        targetId: "tgt",
+        attackBonus: 20,
+        damageExpr: "1d6+4",
+        targetDefense: 5,
+        targetHp: 40,
+      });
+      if (base.hit && !base.critical) {
+        const weak = resolveAttack(new SeededRng(seed), {
+          attackerId: "atk",
+          targetId: "tgt",
+          attackBonus: 20,
+          damageExpr: "1d6+4",
+          targetDefense: 5,
+          targetHp: 40,
+          flatDamageModifier: -3,
+        });
+        expect(weak.damageRolled).toBe(Math.max(0, base.damageRolled - 3));
+        return;
+      }
+    }
+    throw new Error("no non-crit hit found");
+  });
 });

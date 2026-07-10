@@ -7,6 +7,8 @@ import {
   tickStartOfTurn,
   tickEndOfTurn,
   conditionRollPenalty,
+  conditionAttackModifier,
+  conditionDamageModifier,
   conditionDefenseBonus,
 } from "./conditions.js";
 
@@ -74,5 +76,24 @@ describe("condition modifiers", () => {
   it("guarded grants +2 Defense", () => {
     const conds = applyCondition([], "guarded", 1);
     expect(conditionDefenseBonus(conds)).toBe(2);
+  });
+
+  it("maps each condition to its combat effect", () => {
+    const attack = (c: Parameters<typeof applyCondition>[1]) =>
+      conditionAttackModifier(applyCondition([], c, 1));
+    expect(attack("staggered")).toBe(-2);
+    expect(attack("frightened")).toBe(-2);
+    expect(attack("slowed")).toBe(-1);
+    expect(attack("hidden")).toBe(2); // striking unseen is a boon
+    expect(attack("prone")).toBe(-2);
+    expect(attack("weakened")).toBe(0); // weakened hits damage, not to-hit
+    expect(conditionDamageModifier(applyCondition([], "weakened", 1))).toBe(-2);
+    expect(conditionDefenseBonus(applyCondition([], "prone", 1))).toBe(-2);
+  });
+
+  it("sums modifiers across stacked conditions", () => {
+    let conds = applyCondition([], "staggered", 1);
+    conds = applyCondition(conds, "frightened", 1);
+    expect(conditionAttackModifier(conds)).toBe(-4);
   });
 });

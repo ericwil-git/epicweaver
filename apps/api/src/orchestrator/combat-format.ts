@@ -154,6 +154,22 @@ export function formatConditionFadeLine(
     : `The ${info.label} effect fades from ${actorName}.`;
 }
 
+/** Format the start-of-turn ongoing-damage line for a condition like bleeding. */
+export function formatConditionTickLine(
+  mode: PresentationMode,
+  actorName: string,
+  damage: number,
+): string {
+  switch (mode) {
+    case "family":
+      return `${actorName} is hurt by their wounds (${damage}).`;
+    case "expert":
+      return `${actorName} takes ${damage} bleeding damage (start of turn).`;
+    default:
+      return `${actorName} bleeds for ${damage} damage.`;
+  }
+}
+
 /**
  * Format the line for a debuff/affliction landing on a foe. `onHit` marks it as
  * a rider on a landed strike (appended after the attack line) vs. a standalone
