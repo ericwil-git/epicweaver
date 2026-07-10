@@ -434,3 +434,16 @@ export async function getMapInstance(
     revealed: row.revealed ?? [],
   };
 }
+
+/** Persist the fog-of-war revealed set for the session's map (exploration). */
+export async function updateMapRevealed(
+  client: PoolClient,
+  sessionId: string,
+  revealed: string[],
+): Promise<void> {
+  await client.query(
+    `update map_instance set revealed = $2::jsonb
+      where session_id = $1`,
+    [sessionId, JSON.stringify(revealed)],
+  );
+}

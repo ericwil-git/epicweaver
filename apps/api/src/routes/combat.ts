@@ -67,8 +67,7 @@ export async function combatRoutes(app: FastifyInstance): Promise<void> {
     }
     try {
       const combat = await moveToken({ sessionId: req.params.sessionId, actorId, to });
-      const response: CombatActionResponse = { combat };
-      return reply.send(response);
+      return reply.send({ combat });
     } catch (err) {
       return handleError(reply, err);
     }

@@ -19,13 +19,15 @@ export interface MapGridProps {
   onCellClick?: (pos: GridPosition) => void;
   /** Token id to emphasize as "you". */
   selfId?: string;
+  /** Revealed tile keys ("x,y"). When non-empty, unlisted tiles are fogged. */
+  revealed?: string[];
 }
 
 /**
  * Tactical grid renderer (§20.1). Pure presentational — draws the grid,
  * terrain shading, and public tokens. No secrets are rendered here. When
  * `highlight` + `onCellClick` are supplied it also renders tappable move
- * targets (used by the player's Move tab).
+ * targets (used by the player's Move tab); `revealed` applies fog-of-war.
  */
 export function MapGrid({
   gridW,
@@ -35,22 +37,27 @@ export function MapGrid({
   highlight = [],
   onCellClick,
   selfId,
+  revealed,
 }: MapGridProps) {
   const cells = [];
   const terrainAt = new Map(terrain.map((t) => [`${t.x},${t.y}`, t.kind]));
   const tokenAt = new Map(tokens.map((t) => [`${t.position.x},${t.position.y}`, t]));
   const highlightSet = new Set(highlight.map((h) => `${h.x},${h.y}`));
+  const applyFog = Boolean(revealed && revealed.length > 0);
+  const revealedSet = new Set(revealed ?? []);
 
   for (let y = 0; y < gridH; y += 1) {
     for (let x = 0; x < gridW; x += 1) {
       const key = `${x},${y}`;
-      const kind = terrainAt.get(key);
-      const token = tokenAt.get(key);
-      const movable = highlightSet.has(key) && Boolean(onCellClick);
+      const fogged = applyFog && !revealedSet.has(key);
+      const kind = fogged ? undefined : terrainAt.get(key);
+      const token = fogged ? undefined : tokenAt.get(key);
+      const movable = !fogged && highlightSet.has(key) && Boolean(onCellClick);
       const classes = [
         "cell",
         kind ? `terrain-${kind}` : "",
         movable ? "movable" : "",
+        fogged ? "fog" : "",
       ]
         .filter(Boolean)
         .join(" ");

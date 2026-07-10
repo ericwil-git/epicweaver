@@ -75,6 +75,7 @@ export function PlayerRoute() {
   const phase = useClientState((s) => s.phase);
   const characters = useClientState((s) => s.characters);
   const combat = useClientState((s) => s.combat);
+  const sceneMap = useClientState((s) => s.map);
   const privateMessages = useClientState((s) => s.privateMessages);
   const notifications = useClientState((s) => s.notifications);
   const rules = useClientState((s) => s.rules);
@@ -188,8 +189,7 @@ export function PlayerRoute() {
       ) ?? [],
     [mine],
   );
-  const equippedItems = useMemo<InventoryItem[]>(() => mine?.inventory ?? [], [mine]);
-  const defenseBonus = useMemo(
+  const equippedItems = useMemo<InventoryItem[]>(() => mine?.inventory ?? [], [mine]);  const defenseBonus = useMemo(
     () =>
       equippedItems
         .filter((i) => i.equipped)
@@ -203,6 +203,47 @@ export function PlayerRoute() {
         .reduce((n, i) => n + sumMods(i.attackModifiers), 0),
     [equippedItems],
   );
+
+  // Exploration grid: tokens for all placed heroes, and the tiles this hero can
+  // reach (rough Chebyshev radius; the server validates the path authoritatively).
+  const exploreTokens = useMemo(
+    () =>
+      characters
+        .filter((c) => c.position)
+        .map((c) => ({
+          id: c.id,
+          label: c.name,
+          kind: "character" as const,
+          position: c.position!,
+        })),
+    [characters],
+  );
+  const exploreHighlight = useMemo<GridPosition[]>(() => {
+    if ((combat?.active && combat.map) || !sceneMap || !mine?.position) return [];
+    const myPos = mine.position;
+    const speed = mine.movement ?? 0;
+    const impassable = new Set(
+      sceneMap.terrain
+        .filter((t) => t.kind === "impassable")
+        .map((t) => `${t.x},${t.y}`),
+    );
+    const occupied = new Set(
+      characters
+        .filter((c) => c.position && c.id !== mine.id)
+        .map((c) => `${c.position!.x},${c.position!.y}`),
+    );
+    const out: GridPosition[] = [];
+    for (let x = 0; x < sceneMap.gridW; x += 1) {
+      for (let y = 0; y < sceneMap.gridH; y += 1) {
+        if (x === myPos.x && y === myPos.y) continue;
+        if (Math.max(Math.abs(x - myPos.x), Math.abs(y - myPos.y)) > speed) continue;
+        const k = `${x},${y}`;
+        if (impassable.has(k) || occupied.has(k)) continue;
+        out.push({ x, y });
+      }
+    }
+    return out;
+  }, [combat?.map, sceneMap, mine, characters]);
 
   async function startTalking() {
     setVoiceNote(null);
@@ -521,7 +562,7 @@ export function PlayerRoute() {
         {mine && tab === "move" && (
           <div className="ptab pmove">
             <h3 className="ptab-h">Movement</h3>
-            {combat?.map ? (
+            {combat?.active && combat.map ? (
               <>
                 <p className="pmuted center">
                   {isMyTurn
@@ -543,6 +584,25 @@ export function PlayerRoute() {
                       }))}
                     highlight={isMyTurn ? combat.reachable ?? [] : []}
                     onCellClick={isMyTurn ? moveTo : undefined}
+                    selfId={mine.id}
+                  />
+                </div>
+                {moveNote && <p className="pmuted center">{moveNote}</p>}
+              </>
+            ) : sceneMap && mine.position ? (
+              <>
+                <p className="pmuted center">
+                  Tap a glowing tile to move (up to {mine.movement} tiles).
+                </p>
+                <div className="pmap-wrap">
+                  <MapGrid
+                    gridW={sceneMap.gridW}
+                    gridH={sceneMap.gridH}
+                    terrain={sceneMap.terrain}
+                    revealed={sceneMap.revealed}
+                    tokens={exploreTokens}
+                    highlight={exploreHighlight}
+                    onCellClick={moveTo}
                     selfId={mine.id}
                   />
                 </div>

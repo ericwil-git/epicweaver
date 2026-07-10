@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from "react";
 import type {
   Character,
+  CombatMapView,
   CombatView,
   ParticipantSession,
   PresentationMode,
@@ -41,6 +42,8 @@ export interface ClientState {
   participants: ParticipantSession[];
   characters: Character[];
   combat: CombatView | null;
+  /** The scene's tactical grid (exploration; combat carries its own in `combat`). */
+  map: CombatMapView | null;
   combatLog: string[];
   presence: Record<string, "connected" | "disconnected">;
   narration: string;
@@ -62,6 +65,7 @@ const initial: ClientState = {
   participants: [],
   characters: [],
   combat: null,
+  map: null,
   combatLog: [],
   presence: {},
   narration: "",
@@ -113,6 +117,7 @@ class Store {
       participants: snap.participants,
       characters: snap.characters,
       combat: snap.combat ?? null,
+      map: snap.map ?? null,
       rules: snap.rules ?? null,
     });
   }

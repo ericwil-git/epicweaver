@@ -103,6 +103,15 @@ export async function transitionPhase(
     }),
   );
 
+  // Entering exploration lays down the scene's tactical grid (idempotent) so the
+  // party can move around and reveal fog before any fight breaks out.
+  if (to === "exploration_turn") {
+    const { ensureSceneMap } = await import("./combat-service.js");
+    await ensureSceneMap(sessionId).catch(() => {
+      /* scene grid is best-effort; never block the phase change */
+    });
+  }
+
   return updated;
 }
 
@@ -311,16 +320,26 @@ export async function buildSnapshot(
   const { resolveRulesProfile } = await import("./rules-profile.js");
   const profile = resolveRulesProfile(sessionId);
 
-  // Overlay per-session runtime state (live HP + conditions) onto the persistent
-  // sheets so support heals/buffs applied during exploration are visible even
-  // when no combat view is active.
-  const { listCharacterInstances } = await import("../persistence/combat.js");
-  const instances = await listCharacterInstances(sessionId);
+  // Overlay per-session runtime state (live HP + conditions + tile) onto the
+  // persistent sheets so support heals/buffs and grid position are visible even
+  // when no combat view is active (exploration).
+  const { listCharacterInstances, getMapInstance } = await import(
+    "../persistence/combat.js"
+  );
+  const [instances, mapInstance] = await Promise.all([
+    listCharacterInstances(sessionId),
+    getMapInstance(sessionId),
+  ]);
   const instByChar = new Map(instances.map((i) => [i.characterId, i] as const));
   const overlaidCharacters = characters.map((c) => {
     const inst = instByChar.get(c.id);
     return inst
-      ? { ...c, currentHp: inst.currentHp, conditions: inst.conditions }
+      ? {
+          ...c,
+          currentHp: inst.currentHp,
+          conditions: inst.conditions,
+          ...(inst.position ? { position: inst.position } : {}),
+        }
       : c;
   });
 
@@ -335,6 +354,16 @@ export async function buildSnapshot(
     participants,
     characters: overlaidCharacters,
     combat,
+    ...(mapInstance
+      ? {
+          map: {
+            gridW: mapInstance.gridW,
+            gridH: mapInstance.gridH,
+            terrain: mapInstance.terrain,
+            revealed: mapInstance.revealed,
+          },
+        }
+      : {}),
     currentSceneId: session.currentSceneId,
     lastSeq: session.lastSeq,
     rules: {

@@ -466,6 +466,8 @@ export interface Character {
    * character_instance so surfaces can show badges outside of combat too.
    */
   conditions?: ActiveCondition[];
+  /** Live tile on the scene's tactical grid, overlaid from the instance. */
+  position?: GridPosition;
 }
 
 export interface InventoryItem {

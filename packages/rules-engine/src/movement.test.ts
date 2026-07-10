@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { MapInstance } from "@epicweaver/shared-types";
-import { findPath, reachableTiles, enterCost, terrainAt } from "./movement.js";
+import { findPath, reachableTiles, tilesInRadius, enterCost, terrainAt } from "./movement.js";
 
 const map: Pick<MapInstance, "terrain" | "gridW" | "gridH"> = {
   gridW: 6,
@@ -66,6 +66,21 @@ describe("reachableTiles", () => {
     for (const t of tiles) {
       const path = findPath(map, { x: 0, y: 0 }, t, 1);
       expect(path.reachable).toBe(true);
+    }
+  });
+});
+
+describe("tilesInRadius", () => {
+  it("returns the in-bounds Chebyshev disc, clipped at edges", () => {
+    // Interior of the 6x6 grid: a radius-1 disc is the full 3x3 (9 tiles).
+    const mid = tilesInRadius(map, { x: 3, y: 3 }, 1);
+    expect(mid.length).toBe(9);
+    // Corner clips to the in-bounds quadrant (2x2 = 4 tiles).
+    const corner = tilesInRadius(map, { x: 0, y: 0 }, 1);
+    expect(corner.length).toBe(4);
+    for (const t of corner) {
+      expect(t.x).toBeGreaterThanOrEqual(0);
+      expect(t.y).toBeGreaterThanOrEqual(0);
     }
   });
 });

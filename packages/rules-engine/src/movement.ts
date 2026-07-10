@@ -133,4 +133,20 @@ export function reachableTiles(
   return result;
 }
 
+/** All in-bounds tiles within Chebyshev `radius` of `center` (fog reveal). */
+export function tilesInRadius(
+  map: Pick<MapInstance, "gridW" | "gridH">,
+  center: GridPosition,
+  radius: number,
+): GridPosition[] {
+  const result: GridPosition[] = [];
+  for (let x = center.x - radius; x <= center.x + radius; x += 1) {
+    for (let y = center.y - radius; y <= center.y + radius; y += 1) {
+      const pos = { x, y };
+      if (inBounds(map, pos)) result.push(pos);
+    }
+  }
+  return result;
+}
+
 export { chebyshev };

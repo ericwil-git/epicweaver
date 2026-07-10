@@ -451,6 +451,7 @@ input {
 .terrain-difficult { background: #2f2416; }
 .terrain-cover_partial { background: #2a3320; }
 .terrain-cover_heavy { background: #1f3320; }
+.cell.fog { background: #0b0906; }
 .token {
   position: absolute;
   inset: 12%;
@@ -1375,6 +1376,8 @@ select {
 }
 .pmap-wrap .cell.movable:hover { background: var(--p-accent); }
 .pmap-wrap .token-self { outline: 2px solid var(--p-accent2); outline-offset: 1px; }
+.pmap-wrap .cell.fog { background: #0c0a08; box-shadow: none; }
+.pshell-light .pmap-wrap .cell.fog { background: #c9bfa6; }
 .pdpad {
   display: grid;
   grid-template-columns: repeat(3, 68px);

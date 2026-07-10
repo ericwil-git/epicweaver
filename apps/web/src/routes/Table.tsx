@@ -40,6 +40,7 @@ export function TableRoute() {
   const narration = useClientState((s) => s.narration);
   const recap = useClientState((s) => s.recap);
   const combat = useClientState((s) => s.combat);
+  const sceneMap = useClientState((s) => s.map);
   const combatLog = useClientState((s) => s.combatLog);
   const levelUp = useClientState((s) => s.levelUp);
   const [recapBusy, setRecapBusy] = useState(false);
@@ -176,19 +177,35 @@ export function TableRoute() {
 
       <div className="table-body">
         <section className="map-panel">
-          <MapGrid
-            gridW={combat?.map?.gridW ?? 12}
-            gridH={combat?.map?.gridH ?? 10}
-            terrain={combat?.map?.terrain}
-            tokens={(combat?.order ?? [])
-              .filter((a) => a.position && !a.defeated)
-              .map((a) => ({
-                id: a.actorId,
-                label: a.name,
-                kind: a.kind,
-                position: a.position!,
-              }))}
-          />
+          {(() => {
+            const activeMap = (combat?.active ? combat.map : undefined) ?? sceneMap;
+            const mapTokens = combat?.active
+              ? combat.order
+                  .filter((a) => a.position && !a.defeated)
+                  .map((a) => ({
+                    id: a.actorId,
+                    label: a.name,
+                    kind: a.kind,
+                    position: a.position!,
+                  }))
+              : characters
+                  .filter((c) => c.position)
+                  .map((c) => ({
+                    id: c.id,
+                    label: c.name,
+                    kind: "character" as const,
+                    position: c.position!,
+                  }));
+            return (
+              <MapGrid
+                gridW={activeMap?.gridW ?? 12}
+                gridH={activeMap?.gridH ?? 10}
+                terrain={activeMap?.terrain}
+                tokens={mapTokens}
+                revealed={combat?.active ? undefined : activeMap?.revealed}
+              />
+            );
+          })()}
         </section>
 
         <aside className="side-panel">

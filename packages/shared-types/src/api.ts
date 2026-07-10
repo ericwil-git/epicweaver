@@ -195,6 +195,8 @@ export interface CombatMapView {
   gridW: number;
   gridH: number;
   terrain: TerrainCell[];
+  /** Revealed tile keys ("x,y") for fog-of-war. Empty/absent = no fog. */
+  revealed?: string[];
 }
 
 /** Client-facing view of the active combat, rebuilt from combat_state. */
@@ -301,6 +303,8 @@ export interface SessionSnapshot {
   participants: ParticipantSession[];
   characters: Character[];
   combat: CombatView | null;
+  /** The scene's tactical grid (shown during exploration, with fog). */
+  map?: CombatMapView;
   currentSceneId: Uuid | null;
   lastSeq: number;
   /** The active presentation/progression dials, so surfaces can honor them. */

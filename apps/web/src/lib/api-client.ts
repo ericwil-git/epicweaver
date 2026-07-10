@@ -221,9 +221,9 @@ export const api = {
     sessionId: string,
     actorId: string,
     to: GridPosition,
-  ): Promise<CombatView> {
+  ): Promise<CombatView | null> {
     const body: MoveTokenRequest = { actorId, to };
-    const r = await request<CombatActionResponse>(
+    const r = await request<{ combat: CombatView | null }>(
       `/api/sessions/${sessionId}/combat/move`,
       { method: "POST", body: JSON.stringify(body) },
     );

@@ -44,6 +44,7 @@ import {
   rollInitiative,
   tickEndOfTurn,
   tickStartOfTurn,
+  tilesInRadius,
   toModifiers,
   type InitiativeActor,
 } from "@epicweaver/rules-engine";
@@ -75,6 +76,7 @@ import {
   updateCreatureConditions,
   updateCreatureHp,
   updateCreaturePosition,
+  updateMapRevealed,
 } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
@@ -94,7 +96,7 @@ import {
 } from "./equipment.js";
 import { heroAttackBonus, heroDamageExpr } from "./hero-attack.js";
 import { resolveRulesProfile } from "./rules-profile.js";
-import { SessionError } from "./session-service.js";
+import { SessionError, buildSnapshot } from "./session-service.js";
 import { awardExperience } from "./character-progression-service.js";
 import { parseCombatCommand } from "./combat-command.js";
 import { ashesCreatures, ashesEncounter, ashesMap } from "@epicweaver/seed-content";
@@ -121,6 +123,95 @@ export function creatureXpReward(maxHp: number): number {
 
 /** Shared RNG for initiative and attack rolls. */
 const rng = new CryptoRng();
+
+/** Chebyshev radius a hero "sees" (reveals) around its tile during exploration. */
+const REVEAL_RADIUS = 2;
+
+/** Grow a fog-of-war revealed set to include the discs around given centers. */
+function mergeReveal(
+  existing: string[],
+  grid: { gridW: number; gridH: number },
+  centers: GridPosition[],
+): string[] {
+  const set = new Set(existing);
+  for (const c of centers) {
+    for (const t of tilesInRadius(grid, c, REVEAL_RADIUS)) {
+      set.add(`${t.x},${t.y}`);
+    }
+  }
+  return [...set];
+}
+
+/** Push a fresh session snapshot to every device (exploration map + positions). */
+async function broadcastSnapshot(sessionId: string): Promise<void> {
+  const hub = getActiveHub();
+  if (!hub) return;
+  const snapshot = await buildSnapshot(sessionId);
+  const event = {
+    type: "session.state" as const,
+    sessionId,
+    seq: -1,
+    ts: new Date().toISOString(),
+    payload: { snapshot: snapshot as unknown as Record<string, unknown> },
+  };
+  hub.broadcastToSession(sessionId, event);
+  hub.broadcastToCentral(sessionId, event);
+}
+
+/**
+ * Lay down the scene's tactical grid for exploration (before any combat): create
+ * the MapInstance, stand heroes in the entry zone, and seed fog-of-war around
+ * them. Idempotent — a no-op once a map exists (combat reuses/replaces it).
+ */
+export async function ensureSceneMap(sessionId: string): Promise<void> {
+  const existing = await getMapInstance(sessionId);
+  const characters = await listCharactersForSession(sessionId);
+  if (characters.length === 0) return;
+  const grid = { gridW: ashesMap.gridW, gridH: ashesMap.gridH };
+  const entryZone = ashesMap.entryZone;
+
+  // A map already exists (e.g. left over from a fight). Keep positions, but if it
+  // carries no fog (combat reveals everything), seed fog around where the heroes
+  // now stand so exploration starts appropriately shrouded.
+  if (existing) {
+    if (existing.revealed.length > 0) return;
+    const insts = await listCharacterInstances(sessionId);
+    const centers = insts
+      .filter((i) => i.position)
+      .map((i) => i.position!);
+    if (centers.length === 0) return;
+    await withTransaction((client) =>
+      updateMapRevealed(client, sessionId, mergeReveal([], grid, centers)),
+    );
+    await broadcastSnapshot(sessionId);
+    return;
+  }
+
+  await withTransaction(async (client) => {
+    await createMapInstance(client, {
+      sessionId,
+      gridW: ashesMap.gridW,
+      gridH: ashesMap.gridH,
+      terrain: ashesMap.terrain,
+    });
+    const seen: GridPosition[] = [];
+    for (const [i, c] of characters.entries()) {
+      await ensureCharacterInstance(client, {
+        sessionId,
+        characterId: c.id,
+        currentHp: c.currentHp,
+        maxHp: c.maxHp,
+      });
+      const tile = entryZone[i % entryZone.length];
+      if (tile) {
+        await updateCharacterInstancePosition(client, sessionId, c.id, tile);
+        seen.push(tile);
+      }
+    }
+    await updateMapRevealed(client, sessionId, mergeReveal([], grid, seen));
+  });
+  await broadcastSnapshot(sessionId);
+}
 
 interface Combatant {
   id: Uuid;
@@ -807,21 +898,21 @@ export async function attack(
 }
 
 /**
- * Move a token on the tactical grid. Validates the destination is reachable
- * within the mover's movement budget (terrain cost + other tokens block the
- * path), persists the new tile, and broadcasts the updated view. Movement does
- * NOT end the turn — the attack/action is separate; strict per-turn movement
- * accounting (spend-down of the budget across multiple steps) is a follow-up.
+ * Move a token on the tactical grid. In combat this is the active actor's
+ * repositioning; during exploration any hero can walk their own token. Either
+ * way the destination must be reachable within the mover's movement budget
+ * (terrain cost + other tokens block the path). Movement reveals fog around the
+ * new tile (exploration) and does NOT end a combat turn.
  */
 export async function moveToken(input: {
   sessionId: string;
   actorId: string;
   to: GridPosition;
-}): Promise<CombatView> {
+}): Promise<CombatView | null> {
   const { sessionId, actorId, to } = input;
   const state = await getCombatState(sessionId);
-  if (!state || !state.active) throw new SessionError("No active combat", 409);
-  if (state.activeActorId !== actorId) {
+  const inCombat = Boolean(state?.active);
+  if (inCombat && state!.activeActorId !== actorId) {
     throw new SessionError("It is not that token's turn", 409);
   }
   const map = await getMapInstance(sessionId);
@@ -839,6 +930,7 @@ export async function moveToken(input: {
   let kind: "creature" | "character";
   const creature = creatures.find((c) => c.id === actorId);
   if (creature) {
+    if (!inCombat) throw new SessionError("Foes only move in combat", 409);
     from = creature.position;
     budget = creature.movement;
     kind = "creature";
@@ -873,11 +965,20 @@ export async function moveToken(input: {
     throw new SessionError("That tile is out of reach.", 409);
   }
 
+  // Reveal fog around the hero's new tile during exploration.
+  const revealed =
+    kind === "character"
+      ? mergeReveal(map.revealed, { gridW: map.gridW, gridH: map.gridH }, [to])
+      : map.revealed;
+
   await withTransaction(async (client) => {
     if (kind === "creature") {
       await updateCreaturePosition(client, actorId, to);
     } else {
       await updateCharacterInstancePosition(client, sessionId, actorId, to);
+      if (revealed.length !== map.revealed.length) {
+        await updateMapRevealed(client, sessionId, revealed);
+      }
     }
     await appendEvent(client, sessionId, "token.moved", {
       actorId,
@@ -887,9 +988,14 @@ export async function moveToken(input: {
     });
   });
 
-  const view = await buildCombatView(sessionId);
-  if (view) broadcastCombat(sessionId, view);
-  return view!;
+  if (inCombat) {
+    const view = await buildCombatView(sessionId);
+    if (view) broadcastCombat(sessionId, view);
+    return view;
+  }
+  // Exploration: no combat view — push a fresh snapshot so surfaces update.
+  await broadcastSnapshot(sessionId);
+  return null;
 }
 
 /**

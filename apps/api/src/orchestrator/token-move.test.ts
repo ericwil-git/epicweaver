@@ -91,7 +91,7 @@ d("moveToken on the tactical grid", () => {
     const now = await heroPos(sessionId, character.id);
     expect(now).toEqual(target);
     // The view still reports the hero on its new tile.
-    const mine = after.order.find((a) => a.actorId === character.id);
+    const mine = after!.order.find((a) => a.actorId === character.id);
     expect(mine?.position).toEqual(target);
   });
 
