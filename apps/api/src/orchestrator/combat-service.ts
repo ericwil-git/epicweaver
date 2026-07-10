@@ -19,6 +19,7 @@ import type {
   CombatActorView,
   CombatView,
   ConditionName,
+  CoverKind,
   GridPosition,
   RulesProfile,
   SessionPhase,
@@ -33,9 +34,11 @@ import {
   abilityModifier,
   advanceTurn as advanceTurnOrder,
   applyCondition,
+  chebyshev,
   conditionAttackModifier,
   conditionDamageModifier,
   conditionDefenseBonus,
+  coverAtTile,
   creatureStatsForTier,
   findPath,
   reachableTiles,
@@ -97,6 +100,7 @@ import {
   equippedAttackModifiers,
   equippedDefenseModifiers,
   equippedWeaponDamage,
+  equippedWeaponRange,
 } from "./equipment.js";
 import { heroAttackBonus, heroDamageExpr } from "./hero-attack.js";
 import { resolveRulesProfile } from "./rules-profile.js";
@@ -135,6 +139,10 @@ const rng = new CryptoRng();
 
 /** Chebyshev radius a hero "sees" (reveals) around its tile during exploration. */
 const REVEAL_RADIUS = 2;
+
+/** Attack reach in tiles: melee is adjacency; ranged weapons reach across the grid. */
+const MELEE_REACH = 1;
+const RANGED_RANGE = 6;
 
 /** Grow a fog-of-war revealed set to include the discs around given centers. */
 function mergeReveal(
@@ -293,6 +301,10 @@ interface Combatant {
   defeated: boolean;
   /** Active status effects (buffs/debuffs); creatures carry none for now. */
   conditions: ActiveCondition[];
+  /** Tactical-grid tile the token holds (null before a map is laid). */
+  position: GridPosition | null;
+  /** Max attack distance in tiles: melee reach (1) or ranged weapon range. */
+  reach: number;
 }
 
 async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
@@ -330,6 +342,9 @@ async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
       damageExpr: equippedWeaponDamage(c.inventory) ?? heroDamageExpr(c.attributes),
       defeated: inst?.defeated ?? currentHp <= 0,
       conditions,
+      position: inst?.position ?? null,
+      // A ranged armament reaches across the grid; melee must be adjacent.
+      reach: equippedWeaponRange(c.inventory) === "ranged" ? RANGED_RANGE : MELEE_REACH,
     });
   }
   for (const cr of creatures) {
@@ -344,6 +359,9 @@ async function loadRoster(sessionId: string): Promise<Map<string, Combatant>> {
       damageExpr: cr.damageExpr,
       defeated: cr.defeated,
       conditions: cr.conditions,
+      position: cr.position ?? null,
+      // Foes strike in melee for now (positioned enemy tactics come later).
+      reach: MELEE_REACH,
     });
   }
   return roster;
@@ -409,6 +427,7 @@ export async function buildCombatView(
       defeated: boolean;
       conditions: ActiveCondition[];
       position: GridPosition | null;
+      reach: number;
     }
   >();
   for (const c of characters) {
@@ -422,6 +441,7 @@ export async function buildCombatView(
       defeated: inst?.defeated ?? currentHp <= 0,
       conditions: inst?.conditions ?? [],
       position: inst?.position ?? null,
+      reach: equippedWeaponRange(c.inventory) === "ranged" ? RANGED_RANGE : MELEE_REACH,
     });
   }
   for (const cr of creatures) {
@@ -432,11 +452,16 @@ export async function buildCombatView(
       defeated: cr.defeated,
       conditions: cr.conditions,
       position: cr.position ?? null,
+      reach: MELEE_REACH,
     });
   }
 
+  const coverFor = (pos: GridPosition | null): CoverKind =>
+    mapInstance && pos ? coverAtTile(mapInstance, pos) : "none";
+
   const order: CombatActorView[] = combat.turnOrder.map((e) => {
     const info = byId.get(e.actorId);
+    const cover = coverFor(info?.position ?? null);
     return {
       actorId: e.actorId,
       name: info?.name ?? "Unknown",
@@ -447,6 +472,8 @@ export async function buildCombatView(
       defeated: info?.defeated ?? false,
       conditions: info?.conditions ?? [],
       ...(info?.position ? { position: info.position } : {}),
+      ...(info ? { reach: info.reach } : {}),
+      ...(cover !== "none" ? { cover } : {}),
     };
   });
 
@@ -472,6 +499,20 @@ export async function buildCombatView(
     );
   }
 
+  // Foes the ACTIVE hero can strike this turn: living creatures within its
+  // attack reach (Chebyshev). Positionless scenes leave this undefined so the
+  // classic tap-any-foe flow still works.
+  let targetableIds: Uuid[] | undefined;
+  const activeInfo = combat.activeActorId ? byId.get(combat.activeActorId) : undefined;
+  const activeEntry = combat.turnOrder.find((e) => e.actorId === combat.activeActorId);
+  if (activeEntry?.actorKind === "character" && activeInfo?.position) {
+    const here = activeInfo.position;
+    targetableIds = creatures
+      .filter((c) => !c.defeated && c.position)
+      .filter((c) => chebyshev(here, c.position!) <= activeInfo.reach)
+      .map((c) => c.id);
+  }
+
   return {
     active: combat.active,
     round: combat.round,
@@ -487,6 +528,7 @@ export async function buildCombatView(
         }
       : {}),
     ...(reachable ? { reachable } : {}),
+    ...(targetableIds ? { targetableIds } : {}),
   };
 }
 
@@ -571,6 +613,14 @@ async function performAttack(
       : resolvedBonus.total) + rollPenalty;
   const damageMultiplier = isEnemy ? profile.enemyScaling.damageMultiplier : 1;
 
+  // Cover the target enjoys from the tile it stands on raises its effective
+  // Defense (partial +2, heavy +5 with a hindrance to the attacker) — §12.6.
+  let cover: CoverKind = "none";
+  if (target.position) {
+    const map = await getMapInstance(sessionId);
+    if (map) cover = coverAtTile(map, target.position);
+  }
+
   const res = resolveAttack(rng, {
     attackerId: attacker.id,
     targetId: target.id,
@@ -578,6 +628,7 @@ async function performAttack(
     damageExpr: override?.damageExpr ?? attacker.damageExpr,
     targetDefense: target.defense,
     targetHp: target.currentHp,
+    cover,
     damageMultiplier,
     // Weakened (and kin) soften the attacker's blows.
     flatDamageModifier: conditionDamageModifier(attacker.conditions),

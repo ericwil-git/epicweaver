@@ -26,6 +26,7 @@ import type {
   TokenKind,
   Uuid,
 } from "./domain.js";
+import type { CoverKind } from "./engine.js";
 
 // ---- Campaigns ----
 
@@ -188,6 +189,10 @@ export interface CombatActorView {
   conditions: ActiveCondition[];
   /** Tactical-grid tile the token occupies, when a map is active. */
   position?: GridPosition;
+  /** Max attack distance in tiles (melee reach or ranged weapon range). */
+  reach?: number;
+  /** Cover the token currently benefits from (from the tile it stands on). */
+  cover?: CoverKind;
 }
 
 /** The tactical grid for the active scene (the token map). */
@@ -209,6 +214,8 @@ export interface CombatView {
   map?: CombatMapView;
   /** Tiles the ACTIVE actor can currently move to (server-computed path budget). */
   reachable?: GridPosition[];
+  /** Foe ids within the ACTIVE hero's attack reach (for target gating on phones). */
+  targetableIds?: Uuid[];
 }
 
 /** Move a token to a tile on the tactical grid (validated against movement budget). */

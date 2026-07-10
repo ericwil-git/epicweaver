@@ -57,3 +57,14 @@ export function equippedWeaponDamage(
 ): string | null {
   return primaryWeapon(inventory)?.damage ?? null;
 }
+
+/**
+ * Whether the primary armament strikes at range or in melee. Drives tactical
+ * reach: melee weapons must be adjacent, ranged weapons reach across the grid.
+ * Defaults to melee when nothing is equipped or the flag is absent.
+ */
+export function equippedWeaponRange(
+  inventory: InventoryItem[] | undefined,
+): "melee" | "ranged" {
+  return primaryWeapon(inventory)?.range ?? "melee";
+}

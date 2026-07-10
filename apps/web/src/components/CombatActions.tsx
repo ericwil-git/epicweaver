@@ -138,6 +138,14 @@ export function CombatActions({
   // and yourself.
   const party = combat.order.filter((a) => a.kind === "character");
 
+  // Range gating: on this hero's turn the server lists which foes sit within
+  // reach (melee = adjacent, ranged = across the grid). Out-of-reach foes stay
+  // visible but can't be struck until you close the distance. Positionless
+  // scenes (no list) leave every foe tappable — the classic one-touch flow.
+  const myTurn = combat.activeActorId === me.id;
+  const inReach = (foeId: string): boolean =>
+    !myTurn || !combat.targetableIds || combat.targetableIds.includes(foeId);
+
   async function resolve(action: UsableAction, targetId?: string) {
     if (!sessionId || busy) return;
     setBusy(true);
@@ -188,21 +196,26 @@ export function CombatActions({
           </h3>
         </div>
         <div className={selected.target === "ally" ? "foe-list ally-list" : "foe-list"}>
-          {targets.map((t) => (
-            <button
-              key={t.actorId}
-              type="button"
-              disabled={busy}
-              onClick={() => void resolve(selected, t.actorId)}
-            >
-              {selected.target === "ally" ? "➕" : "⚔️"} {t.name}
-              {t.actorId === me.id ? " (you)" : ""}{" "}
-              <span className="foe-hp">
-                {t.currentHp}/{t.maxHp}
-              </span>
-              <ConditionBadges conditions={t.conditions} compact />
-            </button>
-          ))}
+          {targets.map((t) => {
+            const reachable = selected.target === "ally" || inReach(t.actorId);
+            return (
+              <button
+                key={t.actorId}
+                type="button"
+                disabled={busy || !reachable}
+                title={reachable ? undefined : "Out of range — move closer"}
+                onClick={() => void resolve(selected, t.actorId)}
+              >
+                {selected.target === "ally" ? "➕" : "⚔️"} {t.name}
+                {t.actorId === me.id ? " (you)" : ""}{" "}
+                <span className="foe-hp">
+                  {t.currentHp}/{t.maxHp}
+                </span>
+                {!reachable && <span className="foe-range">out of range</span>}
+                <ConditionBadges conditions={t.conditions} compact />
+              </button>
+            );
+          })}
           {targets.length === 0 && (
             <p className="hint">
               {selected.target === "ally" ? "No allies to aid." : "No foes remain."}
@@ -219,20 +232,25 @@ export function CombatActions({
       <div className="ca-quick">
         <h3>Attack a foe</h3>
         <div className="foe-list">
-          {foes.map((foe) => (
-            <button
-              key={foe.actorId}
-              type="button"
-              disabled={busy}
-              onClick={() => void resolve(QUICK_ATTACK, foe.actorId)}
-            >
-              ⚔️ {foe.name}{" "}
-              <span className="foe-hp">
-                {foe.currentHp}/{foe.maxHp}
-              </span>
-              <ConditionBadges conditions={foe.conditions} compact />
-            </button>
-          ))}
+          {foes.map((foe) => {
+            const reachable = inReach(foe.actorId);
+            return (
+              <button
+                key={foe.actorId}
+                type="button"
+                disabled={busy || !reachable}
+                title={reachable ? undefined : "Out of range — move closer"}
+                onClick={() => void resolve(QUICK_ATTACK, foe.actorId)}
+              >
+                ⚔️ {foe.name}{" "}
+                <span className="foe-hp">
+                  {foe.currentHp}/{foe.maxHp}
+                </span>
+                {!reachable && <span className="foe-range">out of range</span>}
+                <ConditionBadges conditions={foe.conditions} compact />
+              </button>
+            );
+          })}
           {foes.length === 0 && <p className="hint">No foes remain.</p>}
         </div>
       </div>
