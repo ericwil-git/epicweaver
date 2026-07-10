@@ -19,6 +19,7 @@ import type {
   CombatActorView,
   CombatView,
   ConditionName,
+  GridPosition,
   RulesProfile,
   SessionPhase,
   StatValue,
@@ -55,9 +56,11 @@ import {
 } from "../persistence/sessions.js";
 import {
   clearCreatureInstances,
+  createMapInstance,
   deactivateCombat,
   ensureCharacterInstance,
   getCombatState,
+  getMapInstance,
   listCharacterInstances,
   listCreatureInstances,
   listEnemyTemplates,
@@ -66,6 +69,7 @@ import {
   updateActiveTurn,
   updateCharacterInstanceConditions,
   updateCharacterInstanceHp,
+  updateCharacterInstancePosition,
   updateCreatureConditions,
   updateCreatureHp,
 } from "../persistence/combat.js";
@@ -90,6 +94,7 @@ import { resolveRulesProfile } from "./rules-profile.js";
 import { SessionError } from "./session-service.js";
 import { awardExperience } from "./character-progression-service.js";
 import { parseCombatCommand } from "./combat-command.js";
+import { ashesCreatures, ashesEncounter, ashesMap } from "@epicweaver/seed-content";
 
 /** Fallback enemy cap when a profile omits one. */
 const MAX_ENEMIES = 3;
@@ -225,10 +230,11 @@ export async function buildCombatView(
   const combat = await getCombatState(sessionId);
   if (!combat) return null;
 
-  const [characters, creatures, charInstances] = await Promise.all([
+  const [characters, creatures, charInstances, mapInstance] = await Promise.all([
     listCharactersForSession(sessionId),
     listCreatureInstances(sessionId),
     listCharacterInstances(sessionId),
+    getMapInstance(sessionId),
   ]);
   const instByCharacter = new Map(
     charInstances.map((i) => [i.characterId, i]),
@@ -241,6 +247,7 @@ export async function buildCombatView(
       maxHp: number;
       defeated: boolean;
       conditions: ActiveCondition[];
+      position: GridPosition | null;
     }
   >();
   for (const c of characters) {
@@ -253,6 +260,7 @@ export async function buildCombatView(
       maxHp: inst?.maxHp ?? c.maxHp,
       defeated: inst?.defeated ?? currentHp <= 0,
       conditions: inst?.conditions ?? [],
+      position: inst?.position ?? null,
     });
   }
   for (const cr of creatures) {
@@ -262,6 +270,7 @@ export async function buildCombatView(
       maxHp: cr.maxHp,
       defeated: cr.defeated,
       conditions: cr.conditions,
+      position: cr.position ?? null,
     });
   }
 
@@ -276,6 +285,7 @@ export async function buildCombatView(
       maxHp: info?.maxHp ?? 0,
       defeated: info?.defeated ?? false,
       conditions: info?.conditions ?? [],
+      ...(info?.position ? { position: info.position } : {}),
     };
   });
 
@@ -284,6 +294,15 @@ export async function buildCombatView(
     round: combat.round,
     activeActorId: combat.activeActorId,
     order,
+    ...(mapInstance
+      ? {
+          map: {
+            gridW: mapInstance.gridW,
+            gridH: mapInstance.gridH,
+            terrain: mapInstance.terrain,
+          },
+        }
+      : {}),
   };
 }
 
@@ -606,19 +625,54 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
 
   const previousPhase = session.phase;
 
+  // Resolve the encounter's tactical map + creature placements. Placements
+  // reference creature KEYS ("ash_scout"); the DB stores templates by name, so
+  // bridge key → name (seed) → template row. Dormant foes sit out the opener.
+  const cap = profile.maxEnemies ?? MAX_ENEMIES;
+  const templateByName = new Map(templates.map((t) => [t.name, t] as const));
+  const nameByKey = new Map(ashesCreatures.map((c) => [c.key, c.name] as const));
+  type SpawnEntry = { template: (typeof templates)[number]; position?: GridPosition };
+  type PlacedEntry = { template: (typeof templates)[number]; position: GridPosition };
+  const placed: PlacedEntry[] = ashesEncounter.placements
+    .filter((p) => !p.dormant)
+    .map((p) => {
+      const name = nameByKey.get(p.templateId);
+      const template = name ? templateByName.get(name) : undefined;
+      return template ? { template, position: p.position } : null;
+    })
+    .filter((x): x is PlacedEntry => x !== null)
+    .slice(0, cap);
+  // Fall back to the flat set (positionless) if placements don't resolve.
+  const spawnPlan: SpawnEntry[] =
+    placed.length > 0
+      ? placed
+      : templates.slice(0, cap).map((template) => ({ template }));
+  const entryZone = ashesMap.entryZone;
+
   await withTransaction(async (client) => {
-    // Fresh encounter: clear any leftover creatures from a prior fight.
+    // Fresh encounter: clear leftover creatures and lay down the scene's grid.
     await clearCreatureInstances(client, sessionId);
+    await createMapInstance(client, {
+      sessionId,
+      gridW: ashesMap.gridW,
+      gridH: ashesMap.gridH,
+      terrain: ashesMap.terrain,
+    });
 
     // Ensure every hero has a per-session runtime instance (idempotent, so
-    // injuries from an earlier encounter this session carry forward).
-    for (const c of characters) {
+    // injuries from an earlier encounter this session carry forward), then
+    // stand them in the entry zone (cycling across the available entry tiles).
+    for (const [i, c] of characters.entries()) {
       await ensureCharacterInstance(client, {
         sessionId,
         characterId: c.id,
         currentHp: c.currentHp,
         maxHp: c.maxHp,
       });
+      const tile = entryZone[i % entryZone.length];
+      if (tile) {
+        await updateCharacterInstancePosition(client, sessionId, c.id, tile);
+      }
     }
 
     const actors: InitiativeActor[] = characters.map((c) => ({
@@ -629,7 +683,7 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
       agility: abilityModifier(c.attributes.agility ?? 10),
     }));
 
-    for (const t of templates.slice(0, profile.maxEnemies ?? MAX_ENEMIES)) {
+    for (const { template: t, position } of spawnPlan) {
       // HP baseline: the template's own HP, or a tier baseline when the profile
       // sets one (buff/nerf a whole campaign by a single number). Then apply
       // the hpMultiplier dial. max_hp is persisted so the HP bar stays honest.
@@ -646,6 +700,7 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
         templateId: t.id,
         currentHp: scaledHp,
         maxHp: scaledHp,
+        position,
       });
       actors.push({
         actorId: instanceId,

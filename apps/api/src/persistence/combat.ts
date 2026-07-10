@@ -4,7 +4,13 @@
  */
 
 import type { PoolClient } from "pg";
-import type { ActiveCondition, TurnOrderEntry, Uuid } from "@epicweaver/shared-types";
+import type {
+  ActiveCondition,
+  GridPosition,
+  TerrainCell,
+  TurnOrderEntry,
+  Uuid,
+} from "@epicweaver/shared-types";
 import { query, queryOne } from "./db.js";
 
 // ---------------------------------------------------------------------------
@@ -150,6 +156,7 @@ export interface CreatureInstanceRecord {
   damageExpr: string;
   defeated: boolean;
   conditions: ActiveCondition[];
+  position: GridPosition | null;
 }
 
 export async function clearCreatureInstances(
@@ -168,13 +175,20 @@ export async function spawnCreatureInstance(
     templateId: Uuid;
     currentHp: number;
     maxHp: number;
+    position?: GridPosition;
   },
 ): Promise<Uuid> {
   const result = await client.query<{ id: string }>(
-    `insert into creature_instance (session_id, template_id, current_hp, max_hp)
-     values ($1, $2, $3, $4)
+    `insert into creature_instance (session_id, template_id, current_hp, max_hp, position)
+     values ($1, $2, $3, $4, $5)
      returning id`,
-    [args.sessionId, args.templateId, args.currentHp, args.maxHp],
+    [
+      args.sessionId,
+      args.templateId,
+      args.currentHp,
+      args.maxHp,
+      args.position ? JSON.stringify(args.position) : null,
+    ],
   );
   return result.rows[0]!.id;
 }
@@ -195,11 +209,12 @@ export async function listCreatureInstances(
     damage_expr: string | null;
     defeated: boolean;
     conditions: ActiveCondition[] | null;
+    position: GridPosition | null;
   }>(
     `select ci.id, ct.name, ci.current_hp, ci.max_hp, ct.base_hp, ct.movement, ct.defense,
             (ct.attack->>'attackBonus')::int as attack_bonus,
             ct.attack->>'damage' as damage_expr,
-            ci.defeated, ci.conditions
+            ci.defeated, ci.conditions, ci.position
        from creature_instance ci
        join creature_template ct on ct.id = ci.template_id
       where ci.session_id = $1`,
@@ -216,6 +231,7 @@ export async function listCreatureInstances(
     damageExpr: r.damage_expr ?? "1d6",
     defeated: r.defeated,
     conditions: r.conditions ?? [],
+    position: r.position ?? null,
   }));
 }
 
@@ -254,6 +270,7 @@ export interface CharacterInstanceRecord {
   maxHp: number;
   defeated: boolean;
   conditions: ActiveCondition[];
+  position: GridPosition | null;
 }
 
 /**
@@ -289,8 +306,9 @@ export async function listCharacterInstances(
     max_hp: number;
     defeated: boolean;
     conditions: ActiveCondition[] | null;
+    position: GridPosition | null;
   }>(
-    `select character_id, current_hp, max_hp, defeated, conditions
+    `select character_id, current_hp, max_hp, defeated, conditions, position
        from character_instance
       where session_id = $1`,
     [sessionId],
@@ -301,6 +319,7 @@ export async function listCharacterInstances(
     maxHp: r.max_hp,
     defeated: r.defeated,
     conditions: r.conditions ?? [],
+    position: r.position ?? null,
   }));
 }
 
@@ -331,4 +350,87 @@ export async function updateCharacterInstanceConditions(
       where session_id = $1 and character_id = $2`,
     [sessionId, characterId, JSON.stringify(conditions)],
   );
+}
+
+/** Persist a character instance's grid position (token placement/movement). */
+export async function updateCharacterInstancePosition(
+  client: PoolClient,
+  sessionId: string,
+  characterId: string,
+  position: GridPosition,
+): Promise<void> {
+  await client.query(
+    `update character_instance set position = $3::jsonb
+      where session_id = $1 and character_id = $2`,
+    [sessionId, characterId, JSON.stringify(position)],
+  );
+}
+
+/** Persist a creature instance's grid position (token movement). */
+export async function updateCreaturePosition(
+  client: PoolClient,
+  id: string,
+  position: GridPosition,
+): Promise<void> {
+  await client.query(
+    `update creature_instance set position = $2::jsonb where id = $1`,
+    [id, JSON.stringify(position)],
+  );
+}
+
+// ---------------------------------------------------------------------------
+// map instances (per-session tactical grid for the current scene)
+// ---------------------------------------------------------------------------
+
+export interface MapInstanceRecord {
+  id: Uuid;
+  gridW: number;
+  gridH: number;
+  terrain: TerrainCell[];
+  revealed: string[];
+}
+
+/** Replace the session's tactical map with a fresh grid for a new scene. */
+export async function createMapInstance(
+  client: PoolClient,
+  args: { sessionId: string; gridW: number; gridH: number; terrain: TerrainCell[] },
+): Promise<Uuid> {
+  await client.query(`delete from map_instance where session_id = $1`, [
+    args.sessionId,
+  ]);
+  const result = await client.query<{ id: string }>(
+    `insert into map_instance (session_id, grid_w, grid_h, terrain)
+     values ($1, $2, $3, $4)
+     returning id`,
+    [args.sessionId, args.gridW, args.gridH, JSON.stringify(args.terrain)],
+  );
+  return result.rows[0]!.id;
+}
+
+/** The session's current tactical map, if one has been instantiated. */
+export async function getMapInstance(
+  sessionId: string,
+): Promise<MapInstanceRecord | null> {
+  const row = await queryOne<{
+    id: string;
+    grid_w: number;
+    grid_h: number;
+    terrain: TerrainCell[] | null;
+    revealed: string[] | null;
+  }>(
+    `select id, grid_w, grid_h, terrain, revealed
+       from map_instance
+      where session_id = $1
+      order by id desc
+      limit 1`,
+    [sessionId],
+  );
+  if (!row) return null;
+  return {
+    id: row.id,
+    gridW: row.grid_w,
+    gridH: row.grid_h,
+    terrain: row.terrain ?? [],
+    revealed: row.revealed ?? [],
+  };
 }

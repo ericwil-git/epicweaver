@@ -176,7 +176,19 @@ export function TableRoute() {
 
       <div className="table-body">
         <section className="map-panel">
-          <MapGrid gridW={12} gridH={10} />
+          <MapGrid
+            gridW={combat?.map?.gridW ?? 12}
+            gridH={combat?.map?.gridH ?? 10}
+            terrain={combat?.map?.terrain}
+            tokens={(combat?.order ?? [])
+              .filter((a) => a.position && !a.defeated)
+              .map((a) => ({
+                id: a.actorId,
+                label: a.name,
+                kind: a.kind,
+                position: a.position!,
+              }))}
+          />
         </section>
 
         <aside className="side-panel">

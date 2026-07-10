@@ -13,6 +13,7 @@ import type {
   CharacterDraft,
   CharacterDraftStatus,
   ConditionName,
+  GridPosition,
   LevelProgress,
   ParticipantSession,
   PresentationMode,
@@ -21,6 +22,7 @@ import type {
   SafetyProfile,
   Session,
   SessionSummary,
+  TerrainCell,
   TokenKind,
   Uuid,
 } from "./domain.js";
@@ -184,6 +186,15 @@ export interface CombatActorView {
   defeated: boolean;
   /** Active status effects (buffs/debuffs) for badge display. */
   conditions: ActiveCondition[];
+  /** Tactical-grid tile the token occupies, when a map is active. */
+  position?: GridPosition;
+}
+
+/** The tactical grid for the active scene (the token map). */
+export interface CombatMapView {
+  gridW: number;
+  gridH: number;
+  terrain: TerrainCell[];
 }
 
 /** Client-facing view of the active combat, rebuilt from combat_state. */
@@ -192,6 +203,8 @@ export interface CombatView {
   round: number;
   activeActorId: Uuid | null;
   order: CombatActorView[];
+  /** The tactical map, when the scene has one instantiated. */
+  map?: CombatMapView;
 }
 
 /** The immediate outcome of a single attack, returned to the attacker. */
