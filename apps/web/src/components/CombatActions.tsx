@@ -7,6 +7,7 @@ import type {
   InventoryItem,
 } from "@epicweaver/shared-types";
 import { api, ApiClientError } from "../lib/api-client.js";
+import { ConditionBadges } from "./ConditionBadges.js";
 
 /**
  * The active hero's turn UI (§8.5, combat slice 2). Two paths, both feeding the
@@ -199,6 +200,7 @@ export function CombatActions({
               <span className="foe-hp">
                 {t.currentHp}/{t.maxHp}
               </span>
+              <ConditionBadges conditions={t.conditions} compact />
             </button>
           ))}
           {targets.length === 0 && (
@@ -228,6 +230,7 @@ export function CombatActions({
               <span className="foe-hp">
                 {foe.currentHp}/{foe.maxHp}
               </span>
+              <ConditionBadges conditions={foe.conditions} compact />
             </button>
           ))}
           {foes.length === 0 && <p className="hint">No foes remain.</p>}

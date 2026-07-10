@@ -235,7 +235,13 @@ export async function buildCombatView(
   );
   const byId = new Map<
     string,
-    { name: string; currentHp: number; maxHp: number; defeated: boolean }
+    {
+      name: string;
+      currentHp: number;
+      maxHp: number;
+      defeated: boolean;
+      conditions: ActiveCondition[];
+    }
   >();
   for (const c of characters) {
     // Prefer the per-session instance's live HP over the pristine sheet.
@@ -246,6 +252,7 @@ export async function buildCombatView(
       currentHp,
       maxHp: inst?.maxHp ?? c.maxHp,
       defeated: inst?.defeated ?? currentHp <= 0,
+      conditions: inst?.conditions ?? [],
     });
   }
   for (const cr of creatures) {
@@ -254,6 +261,7 @@ export async function buildCombatView(
       currentHp: cr.currentHp,
       maxHp: cr.maxHp,
       defeated: cr.defeated,
+      conditions: cr.conditions,
     });
   }
 
@@ -267,6 +275,7 @@ export async function buildCombatView(
       currentHp: info?.currentHp ?? 0,
       maxHp: info?.maxHp ?? 0,
       defeated: info?.defeated ?? false,
+      conditions: info?.conditions ?? [],
     };
   });
 

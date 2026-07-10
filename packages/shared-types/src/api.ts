@@ -3,6 +3,7 @@
  */
 
 import type {
+  ActiveCondition,
   Adventure,
   Ancestry,
   Archetype,
@@ -181,6 +182,8 @@ export interface CombatActorView {
   currentHp: number;
   maxHp: number;
   defeated: boolean;
+  /** Active status effects (buffs/debuffs) for badge display. */
+  conditions: ActiveCondition[];
 }
 
 /** Client-facing view of the active combat, rebuilt from combat_state. */

@@ -8,6 +8,7 @@ import { startPtt, transcribe, playWhisperCue, startBrowserStt, sttBackendLikely
 import { DicePanel } from "../components/DicePanel.js";
 import { DMControls } from "../components/DMControls.js";
 import { CombatActions } from "../components/CombatActions.js";
+import { ConditionBadges } from "../components/ConditionBadges.js";
 
 /**
  * Player phone terminal (§20.2). Character sheet, dice, action buttons, private
@@ -41,6 +42,9 @@ export function PlayerRoute() {
   const activeName =
     combat?.order.find((a) => a.actorId === combat.activeActorId)?.name ??
     "another hero";
+  const myConditions = mine
+    ? combat?.order.find((a) => a.actorId === mine.id)?.conditions
+    : undefined;
 
   const [utterance, setUtterance] = useState("");
   const [isDm, setIsDm] = useState(false);
@@ -268,6 +272,12 @@ export function PlayerRoute() {
             <span className="stat-val">{mine.movement}</span>
             <span className="stat-label">Move</span>
           </div>
+        </section>
+      )}
+
+      {mine && myConditions && myConditions.length > 0 && (
+        <section className="sheet-conditions" aria-label="Status effects">
+          <ConditionBadges conditions={myConditions} />
         </section>
       )}
 

@@ -5,6 +5,7 @@ import { store, useClientState } from "../lib/state-store.js";
 import { useRealtime } from "../lib/useRealtime.js";
 import { speakNarration, unlockAudio } from "../lib/audio.js";
 import { MapGrid } from "../components/MapGrid.js";
+import { ConditionBadges } from "../components/ConditionBadges.js";
 
 /**
  * Shared table / TV display (§20.1). Public game state only — never renders
@@ -202,6 +203,7 @@ export function TableRoute() {
                     <span className="turn-hp">
                       {a.currentHp}/{a.maxHp}
                     </span>
+                    <ConditionBadges conditions={a.conditions} compact />
                   </li>
                 ))}
               </ol>
