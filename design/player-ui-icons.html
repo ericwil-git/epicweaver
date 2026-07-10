@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EpicWeaver · Tab Icon Chooser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { color-scheme: dark; }
+  body {
+    font-family: "Inter", system-ui, sans-serif;
+    /* dark (Ember) default */
+    --bg: #17110d; --panel: #221812; --panel-2: #2a1f16; --ink: #ecdcc4; --ink-soft: #b7a785;
+    --accent: #e0a24b; --accent-2: #f0c778; --accent-soft: rgba(224,162,75,.14); --border: rgba(224,162,75,.24);
+    --sel: rgba(224,162,75,.16); --sel-bd: #e0a24b;
+    background: radial-gradient(1000px 700px at 50% -10%, #241a10, #0d0906 60%, #080503);
+    color: var(--ink); min-height: 100vh; padding: 28px 18px 70px;
+    transition: background .25s;
+  }
+  body.light {
+    --bg: #efe4cc; --panel: #f7efdd; --panel-2: #f0e4c9; --ink: #43301c; --ink-soft: #8a6f4c;
+    --accent: #9a5b1e; --accent-2: #c99742; --accent-soft: rgba(154,91,30,.13); --border: #d3bf98;
+    --sel: rgba(154,91,30,.14); --sel-bd: #9a5b1e;
+    background: radial-gradient(1000px 700px at 50% -10%, #f6edd8, #e7dcc2 60%, #ddd0b4);
+  }
+
+  .head { max-width: 1080px; margin: 0 auto 22px; text-align: center; }
+  .head .kicker { letter-spacing: .34em; text-transform: uppercase; font-size: 11px; color: var(--accent); font-weight: 700; }
+  .head h1 { font-family: "Fraunces", serif; font-weight: 600; font-size: clamp(24px,4vw,36px); margin: 8px 0; color: var(--ink); }
+  .head p { color: var(--ink-soft); font-size: 14px; line-height: 1.6; max-width: 720px; margin: 0 auto; }
+
+  .toolbar { max-width: 1080px; margin: 0 auto 18px; display: flex; align-items: center; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; background: var(--panel); }
+  .toggle button { border: none; background: none; cursor: pointer; padding: 9px 18px; font-family: "Inter"; font-weight: 700; font-size: 13px; color: var(--ink-soft); display: flex; align-items: center; gap: 6px; }
+  .toggle button.on { background: var(--accent); color: var(--bg); }
+  .picks { flex: 1 1 100%; text-align: center; color: var(--ink-soft); font-size: 13px; margin-top: 4px; }
+  .picks b { color: var(--accent); font-family: "Cinzel", serif; }
+
+  .grid { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .row { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: center; }
+  .rowlab { text-align: right; }
+  .rowlab .t { font-family: "Cinzel", serif; font-weight: 700; font-size: 15px; color: var(--ink); }
+  .rowlab .d { font-size: 11px; color: var(--ink-soft); }
+  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
+  .opt {
+    position: relative; background: var(--panel); border: 1.5px solid var(--border); border-radius: 14px;
+    padding: 14px 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer;
+    transition: .14s;
+  }
+  .opt:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .opt.sel { border-color: var(--sel-bd); background: var(--sel); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .opt .glyph { color: var(--accent); display: grid; place-items: center; height: 34px; }
+  .opt .glyph svg { width: 30px; height: 30px; }
+  .opt .key { font-family: "Cinzel", serif; font-size: 11px; font-weight: 700; color: var(--ink-soft); letter-spacing: .12em; }
+  .opt.sel .key { color: var(--accent); }
+  .opt .check { position: absolute; top: 6px; right: 8px; color: var(--accent); font-size: 12px; opacity: 0; }
+  .opt.sel .check { opacity: 1; }
+
+  /* live tab-bar preview */
+  .preview-wrap { max-width: 1080px; margin: 26px auto 0; }
+  .preview-lab { text-align: center; font-family: "Cinzel", serif; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 10px; }
+  .tabbar { display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 6px; max-width: 430px; margin: 0 auto; }
+  .tabbar .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; border-radius: 11px; color: var(--ink-soft); font-size: 10px; font-weight: 600; }
+  .tabbar .tab.active { color: var(--accent); background: var(--accent-soft); }
+  .tabbar .tab svg { width: 22px; height: 22px; }
+  .hint { text-align: center; color: var(--ink-soft); font-size: 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="kicker">EpicWeaver · Player Terminal</div>
+    <h1>Pick your tab icons</h1>
+    <p>Refined line-glyphs instead of flat emoji — each set works in gold on both themes. Toggle Light (Grimoire) / Dark (Ember) to check legibility, tap an option in each row, and the live tab bar + "your picks" line at the top updates. Tell me your picks (e.g. "Stats B, Spells D…") and I'll wire them in.</p>
+  </div>
+
+  <div class="toolbar">
+    <div class="toggle" id="toggle">
+      <button data-th="dark" class="on">🌙 Ember (dark)</button>
+      <button data-th="light">☀️ Grimoire (light)</button>
+    </div>
+    <div class="picks" id="picks">Your picks appear here as you choose…</div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="preview-wrap">
+    <div class="preview-lab">— Live tab bar preview —</div>
+    <div class="tabbar" id="tabbar"></div>
+    <div class="hint">This is how the selected icons read in the actual bottom tab bar.</div>
+  </div>
+
+<script>
+  const S = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+
+  // ---- icon library (line glyphs) ----
+  const ICONS = {
+    stats: {
+      label: "Stats", desc: "attributes",
+      opts: {
+        A: S('<rect x="4" y="12" width="3.4" height="7" rx=".6"/><rect x="10.3" y="8" width="3.4" height="11" rx=".6"/><rect x="16.6" y="4" width="3.4" height="15" rx=".6"/>'), // bars
+        B: S('<path d="M8 3h8a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M10 8h4M10 11.5h4M10 15h2.5"/>'), // ledger/sheet
+        C: S('<path d="M12 2.5l7.5 4.3v8.4L12 19.5 4.5 15.2V6.8z"/><path d="M4.5 6.8 12 11.1l7.5-4.3M12 11.1v8.4"/>'), // d20-ish die
+        D: S('<path d="M12 3l7 2.2v5.5c0 4.3-3 7-7 9-4-2-7-4.7-7-9V5.2z"/><path d="m12 8 1.1 2.4 2.6.2-2 1.7.6 2.6L12 15.6 9.1 17l.6-2.6-2-1.7 2.6-.2z"/>'), // crest+star
+        E: S('<path d="M8 4h9v13a2.5 2.5 0 0 1-2.5 2.5H8"/><path d="M8 4a2 2 0 0 0-2 2 1 1 0 0 0 1 1h2.5"/><path d="M14.5 19.5A2.5 2.5 0 0 0 17 17"/><path d="M10 9h4M10 12h4"/>'), // scroll
+      },
+    },
+    spells: {
+      label: "Spells", desc: "magic",
+      opts: {
+        A: S('<path d="M12 6.5C10 5 7 5 4.5 6.5V18C7 16.5 10 16.5 12 18c2-1.5 5-1.5 7.5 0V6.5C17 5 14 5 12 6.5Z"/><path d="M12 6.5V18"/>'), // spellbook
+        B: S('<path d="M5 19 14 10"/><path d="m16.5 4.5 1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z"/><path d="m6.5 6 .6 1.5L8.6 8l-1.5.6L6.5 10l-.6-1.5L4.4 8l1.5-.5z"/>'), // wand + sparkles
+        C: S('<path d="M12 2.5 17 9l-5 12.5L7 9z"/><path d="M7 9h10M12 2.5V21.5"/>'), // crystal
+        D: S('<circle cx="12" cy="12" r="8.5"/><path d="M12 4.5 5.5 15h13z"/><path d="M12 12v3"/>'), // rune circle
+        E: S('<path d="M12 2.5c1.5 3 3.5 4.2 3.5 7.5 M12 21.5a5.5 5.5 0 0 0 5.5-5.5c0-4-3.5-6.5-5.5-13.5-2 7-5.5 9.5-5.5 13.5A5.5 5.5 0 0 0 12 21.5Z"/><path d="M12 21.5a2.5 2.5 0 0 0 2.5-2.5c0-1.8-1.5-2.8-2.5-5-1 2.2-2.5 3.2-2.5 5A2.5 2.5 0 0 0 12 21.5Z"/>'), // flame
+      },
+    },
+    items: {
+      label: "Items", desc: "inventory",
+      opts: {
+        A: S('<path d="M4 10v8.5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V10"/><path d="M3.2 10a8.8 3.8 0 0 1 17.6 0v.8H3.2z"/><path d="M4 13.5h16"/><rect x="11" y="12.2" width="2" height="3" rx=".5"/>'), // chest
+        B: S('<path d="M7 8.5a5 5 0 0 1 10 0V18a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M9.5 8.5a2.5 2.5 0 0 1 5 0"/><rect x="9.5" y="12" width="5" height="4" rx="1"/>'), // backpack
+        C: S('<path d="M7.5 8.5h9l1.7 5.6a6 6 0 0 1-12.4 0z"/><path d="M8 8.5c0-2 1.8-3.2 4-3.2s4 1.2 4 3.2"/><path d="M9 8.5h6"/>'), // pouch
+        D: S('<path d="M9 6.5c0-2 6-2 6 0l1.4 2.2c2.2 2 2.2 10.3-4.4 10.3S6.4 10.7 8.6 8.7z"/><path d="M9 6.5h6"/>'), // sack
+        E: S('<rect x="4.5" y="4.5" width="15" height="15" rx="1.5"/><path d="M4.5 9.5h15M9.5 4.5v15"/>'), // grid/bag
+      },
+    },
+    move: {
+      label: "Move", desc: "movement",
+      opts: {
+        A: S('<path d="M9 3.5v7.5H7c-1.4 0-2.5 1.1-2.5 2.5v4a1 1 0 0 0 1 1h13.5a2.5 2.5 0 0 0 2.5-2.5c0-2.2-2-3.4-4.2-4.3L11 17"/><path d="M9 3.5H12v4.5"/>'), // boot
+        B: S('<ellipse cx="8.5" cy="9" rx="2.3" ry="3.3"/><ellipse cx="15" cy="15" rx="2.3" ry="3.3"/><path d="M6.4 5.5v0M9.9 6v0M13 12v0M16.4 12.5v0"/>'), // footprints
+        C: S('<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8z"/>'), // compass
+        D: S('<path d="M12 3.5 14 7h-4z"/><path d="M12 20.5 14 17h-4z"/><path d="M3.5 12 7 10v4z"/><path d="M20.5 12 17 10v4z"/><circle cx="12" cy="12" r="1.4"/>'), // d-pad
+        E: S('<circle cx="14.5" cy="5" r="2"/><path d="M13.5 8.2 10 12.5l3.2 2v5.3M13.5 8.2l4 2.2M10 12.5 6 13.8M13.2 19.8 15.4 17"/>'), // runner
+      },
+    },
+    combat: {
+      label: "Combat", desc: "fight",
+      opts: {
+        A: S('<path d="M5 4.5 14 13.5M4.2 4.2h2.6v2.6M13.5 15l1.5 1.5-2 2L11.5 17"/><path d="M19 4.5 10 13.5M19.8 4.2h-2.6v2.6M10.5 15 9 16.5l2 2 1.5-1.5"/>'), // crossed swords
+        B: S('<path d="M6 4.5 12 3.5l6 1v5.5c0 4-3 6.2-6 8-3-1.8-6-4-6-8z"/><path d="M12 7v8M9.5 10.5h5"/>'), // shield + cross
+        C: S('<path d="M14 3.5 18 7.5l-8 8-2-2z"/><path d="m10 13.5-5.5 5.5M5 16l-1 4 4-1M7 16.5l2 2"/>'), // single sword
+        D: S('<path d="M6.5 3.5 4 6l2.5 2.5M4 6l8 8 5.5-1.5L19 8l-1.5-6z"/><path d="m12 14 4.5 5.5"/>'), // axe
+        E: S('<path d="M12 3 5 5v6c0 4 3 7 7 8 4-1 7-4 7-8V5z"/><path d="M9 11l2 2 4-4"/>'), // shield check
+      },
+    },
+    hero: {
+      label: "Hero", desc: "character",
+      opts: {
+        A: S('<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 6 0 0 1 15 0"/>'), // bust
+        B: S('<path d="M6.5 5.5h11V12a5.5 6.5 0 0 1-11 0z"/><path d="M6.5 9.5h11M11 7.5v3M13 7.5v3"/>'), // great helm
+        C: S('<rect x="4.5" y="3" width="15" height="18" rx="1.5"/><circle cx="12" cy="9.5" r="2.8"/><path d="M7.5 18a4.5 3.5 0 0 1 9 0"/><path d="M4.5 6h1.5M18 6h1.5M4.5 18h1.5M18 18h1.5"/>'), // framed portrait
+        D: S('<path d="M12 3 5 5v6c0 4 3 7 7 8 4-1 7-4 7-8V5z"/><circle cx="12" cy="10" r="2.3"/><path d="M8.5 16a3.5 2.6 0 0 1 7 0"/>'), // crest bust
+        E: S('<circle cx="12" cy="12" r="3.2"/><path d="M8 6c-3 2-3 8 0 11M16 6c3 2 3 8 0 11"/>'), // laurel emblem
+      },
+    },
+  };
+
+  const ORDER = ["stats","spells","items","move","combat","hero"];
+  const picks = {}; // tab -> key
+
+  // build rows
+  const grid = document.getElementById("grid");
+  ORDER.forEach(tab => {
+    const cfg = ICONS[tab];
+    const row = document.createElement("div"); row.className = "row";
+    const opts = Object.entries(cfg.opts).map(([k, svg]) =>
+      `<div class="opt" data-tab="${tab}" data-key="${k}"><span class="check">✦</span><span class="glyph">${svg}</span><span class="key">${k}</span></div>`
+    ).join("");
+    row.innerHTML = `<div class="rowlab"><div class="t">${cfg.label}</div><div class="d">${cfg.desc}</div></div><div class="opts">${opts}</div>`;
+    grid.appendChild(row);
+  });
+
+  // tab bar preview
+  const tabbar = document.getElementById("tabbar");
+  function renderTabbar() {
+    tabbar.innerHTML = ORDER.map((tab, i) => {
+      const key = picks[tab] ?? Object.keys(ICONS[tab].opts)[0];
+      return `<div class="tab ${i===0?"active":""}">${ICONS[tab].opts[key]}${ICONS[tab].label}</div>`;
+    }).join("");
+  }
+  renderTabbar();
+
+  function renderPicks() {
+    const chosen = ORDER.filter(t => picks[t]);
+    document.getElementById("picks").innerHTML = chosen.length
+      ? "Your picks: " + chosen.map(t => `<b>${ICONS[t].label} ${picks[t]}</b>`).join(" · ")
+      : "Your picks appear here as you choose…";
+  }
+
+  grid.addEventListener("click", (e) => {
+    const opt = e.target.closest(".opt"); if (!opt) return;
+    const { tab, key } = opt.dataset;
+    picks[tab] = key;
+    opt.parentElement.querySelectorAll(".opt").forEach(o => o.classList.toggle("sel", o === opt));
+    renderPicks(); renderTabbar();
+  });
+
+  document.getElementById("toggle").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    document.body.classList.toggle("light", b.dataset.th === "light");
+    document.querySelectorAll("#toggle button").forEach(x => x.classList.toggle("on", x === b));
+  });
+</script>
+</body>
+</html>
