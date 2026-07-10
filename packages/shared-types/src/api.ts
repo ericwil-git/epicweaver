@@ -242,6 +242,35 @@ export interface UseActionResponse {
   outcome: CombatActionOutcome;
 }
 
+// ---- Exploration action (support abilities used outside combat) ----
+
+/**
+ * Use a support ability during exploration (no active combat) — a heal, or a
+ * self/ally buff. Attacks and enemy debuffs are combat-only and rejected here.
+ */
+export interface ExplorationActionRequest {
+  actorId: Uuid;
+  /** Ability id from the actor's granted abilities. */
+  ref: string;
+  /** Ally target for ally-scoped effects; omit to target the caster. */
+  targetId?: Uuid;
+}
+
+/** The immediate result of an exploration support action. */
+export interface ExplorationActionOutcome {
+  actorName: string;
+  actionName: string;
+  kind: "heal" | "buff";
+  targetName: string;
+  healed?: number;
+  /** For buffs: the scene-duration condition granted (e.g. "guarded"). */
+  condition?: ConditionName;
+}
+
+export interface ExplorationActionResponse {
+  outcome: ExplorationActionOutcome;
+}
+
 // ---- Snapshot ----
 
 export interface SessionSnapshot {

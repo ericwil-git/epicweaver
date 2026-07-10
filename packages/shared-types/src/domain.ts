@@ -461,6 +461,11 @@ export interface Character {
   level: number;
   /** Always-accruing experience. The RulesProfile decides how/whether it is surfaced. */
   experience?: number;
+  /**
+   * Live per-session status effects (buffs/debuffs), overlaid from the
+   * character_instance so surfaces can show badges outside of combat too.
+   */
+  conditions?: ActiveCondition[];
 }
 
 export interface InventoryItem {

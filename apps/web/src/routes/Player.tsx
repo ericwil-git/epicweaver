@@ -83,9 +83,10 @@ export function PlayerRoute() {
   const isMyTurn = Boolean(combat?.active && mine && combat.activeActorId === mine.id);
   const activeName =
     combat?.order.find((a) => a.actorId === combat.activeActorId)?.name ?? "another hero";
-  const myConditions = mine
-    ? combat?.order.find((a) => a.actorId === mine.id)?.conditions
-    : undefined;
+  const myConditions =
+    (mine
+      ? combat?.order.find((a) => a.actorId === mine.id)?.conditions
+      : undefined) ?? mine?.conditions;
 
   const [tab, setTab] = useState<PlayerTab>("stats");
   const [theme, setTheme] = useState<Theme>(() => {
@@ -173,6 +174,17 @@ export function PlayerRoute() {
   );
   const techniques = useMemo<AbilityDef[]>(
     () => mine?.abilities.filter((a) => a.kind !== "spell") ?? [],
+    [mine],
+  );
+  // Support abilities usable OUTSIDE combat: heals + self/ally wards (no foes).
+  const supportActions = useMemo<AbilityDef[]>(
+    () =>
+      mine?.abilities.filter(
+        (a) =>
+          a.effect &&
+          (a.effect.kind === "heal" ||
+            (a.effect.kind === "buff" && a.effect.target !== "enemy")),
+      ) ?? [],
     [mine],
   );
   const equippedItems = useMemo<InventoryItem[]>(() => mine?.inventory ?? [], [mine]);
@@ -277,6 +289,34 @@ export function PlayerRoute() {
 
   function moveDir(word: string) {
     sendText(`I move ${word}.`);
+  }
+
+  // Use a support ability during exploration (heal / self ward).
+  const [supportBusy, setSupportBusy] = useState<string | null>(null);
+  const [supportNote, setSupportNote] = useState<string | null>(null);
+  async function useSupport(ability: AbilityDef) {
+    if (!sessionId || !mine || supportBusy) return;
+    setSupportBusy(ability.id);
+    setSupportNote(null);
+    try {
+      const outcome = await api.useExplorationAction(sessionId, {
+        actorId: mine.id,
+        ref: ability.id,
+      });
+      setSupportNote(
+        outcome.kind === "heal"
+          ? outcome.healed && outcome.healed > 0
+            ? `✨ ${outcome.actionName} restored ${outcome.healed} HP.`
+            : `${outcome.actionName} — already at full health.`
+          : `🛡 ${outcome.actionName} — you are ${outcome.condition ?? "warded"}.`,
+      );
+    } catch (e) {
+      setSupportNote(
+        e instanceof Error ? e.message : "Couldn't use that ability right now.",
+      );
+    } finally {
+      setSupportBusy(null);
+    }
   }
 
   function toggleDm() {
@@ -512,6 +552,32 @@ export function PlayerRoute() {
                   ? `Round ${combat.round} · waiting for ${activeName}.`
                   : "No battle underway. Roll dice below or describe your action."}
               </p>
+            )}
+
+            {!combat?.active && supportActions.length > 0 && (
+              <>
+                <h3 className="ptab-h">Support</h3>
+                <p className="pmuted">Use out of combat — heal up or raise a ward.</p>
+                <ul className="pcard-list">
+                  {supportActions.map((a) => (
+                    <li key={a.id} className="pcard">
+                      <div className="pcard-top">
+                        <strong>{a.name}</strong>
+                        <button
+                          type="button"
+                          className="psupport-use"
+                          disabled={supportBusy === a.id}
+                          onClick={() => void useSupport(a)}
+                        >
+                          {supportBusy === a.id ? "…" : "Use"}
+                        </button>
+                      </div>
+                      {a.description && <p>{a.description}</p>}
+                    </li>
+                  ))}
+                </ul>
+                {supportNote && <p className="pmuted center">{supportNote}</p>}
+              </>
             )}
 
             {techniques.length > 0 && (

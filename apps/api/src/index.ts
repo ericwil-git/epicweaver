@@ -14,6 +14,7 @@ import { sessionRoutes } from "./routes/sessions.js";
 import { joinRoutes } from "./routes/join.js";
 import { speechRoutes } from "./routes/speech.js";
 import { combatRoutes } from "./routes/combat.js";
+import { explorationRoutes } from "./routes/exploration.js";
 import { attachRealtime } from "./realtime/ws-server.js";
 
 const config = loadConfig();
@@ -40,6 +41,7 @@ await app.register(sessionRoutes);
 await app.register(joinRoutes);
 await app.register(speechRoutes);
 await app.register(combatRoutes);
+await app.register(explorationRoutes);
 
 // Register the cleanup hook before the instance is finalized, then attach the
 // realtime WebSocket hub to Fastify's underlying HTTP server once it's ready.

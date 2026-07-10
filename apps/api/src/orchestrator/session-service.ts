@@ -311,6 +311,19 @@ export async function buildSnapshot(
   const { resolveRulesProfile } = await import("./rules-profile.js");
   const profile = resolveRulesProfile(sessionId);
 
+  // Overlay per-session runtime state (live HP + conditions) onto the persistent
+  // sheets so support heals/buffs applied during exploration are visible even
+  // when no combat view is active.
+  const { listCharacterInstances } = await import("../persistence/combat.js");
+  const instances = await listCharacterInstances(sessionId);
+  const instByChar = new Map(instances.map((i) => [i.characterId, i] as const));
+  const overlaidCharacters = characters.map((c) => {
+    const inst = instByChar.get(c.id);
+    return inst
+      ? { ...c, currentHp: inst.currentHp, conditions: inst.conditions }
+      : c;
+  });
+
   return {
     session,
     adventure: {
@@ -320,7 +333,7 @@ export async function buildSnapshot(
     },
     safety: adventure.safetyProfile as unknown as SessionSnapshot["safety"],
     participants,
-    characters,
+    characters: overlaidCharacters,
     combat,
     currentSceneId: session.currentSceneId,
     lastSeq: session.lastSeq,

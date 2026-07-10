@@ -25,6 +25,9 @@ import type {
   UpdateCharacterDraftRequest,
   UseActionRequest,
   UseActionResponse,
+  ExplorationActionRequest,
+  ExplorationActionOutcome,
+  ExplorationActionResponse,
 } from "@epicweaver/shared-types";
 
 async function request<T>(
@@ -188,6 +191,17 @@ export const api = {
   ): Promise<CombatActionOutcome> {
     const r = await request<UseActionResponse>(
       `/api/sessions/${sessionId}/combat/action`,
+      { method: "POST", body: JSON.stringify(req) },
+    );
+    return r.outcome;
+  },
+
+  async useExplorationAction(
+    sessionId: string,
+    req: ExplorationActionRequest,
+  ): Promise<ExplorationActionOutcome> {
+    const r = await request<ExplorationActionResponse>(
+      `/api/sessions/${sessionId}/exploration/action`,
       { method: "POST", body: JSON.stringify(req) },
     );
     return r.outcome;

@@ -1336,6 +1336,20 @@ select {
 }
 .pmod.delta { color: var(--p-delta); }
 
+/* Support (exploration ability use) */
+.psupport-use {
+  flex: 0 0 auto;
+  border: 1px solid var(--p-accent);
+  background: var(--p-accent-soft);
+  color: var(--p-accent);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.psupport-use:disabled { opacity: 0.5; cursor: not-allowed; }
+
 /* Move — D-pad */
 .pmove { align-items: center; }
 .pdpad {
