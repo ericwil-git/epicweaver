@@ -294,6 +294,34 @@ export interface ExplorationActionResponse {
   outcome: ExplorationActionOutcome;
 }
 
+// ---- World / scene graph (Tier-1 travel) ----
+
+/** One node of the world graph, as shown to clients. */
+export interface WorldLocationView {
+  key: string;
+  name: string;
+  blurb: string;
+  /** Keys of directly reachable locations. */
+  connections: string[];
+  /** Whether this is where the party currently stands. */
+  current: boolean;
+}
+
+/** The party's world map: every location + which one they're in. */
+export interface WorldView {
+  currentKey: string;
+  locations: WorldLocationView[];
+}
+
+/** Travel the party to a connected location. */
+export interface TravelRequest {
+  to: string;
+}
+
+export interface TravelResponse {
+  world: WorldView;
+}
+
 // ---- Snapshot ----
 
 export interface SessionSnapshot {
@@ -305,6 +333,8 @@ export interface SessionSnapshot {
   combat: CombatView | null;
   /** The scene's tactical grid (shown during exploration, with fog). */
   map?: CombatMapView;
+  /** The party's world graph + current location (Tier-1 travel). */
+  world?: WorldView;
   currentSceneId: Uuid | null;
   lastSeq: number;
   /** The active presentation/progression dials, so surfaces can honor them. */

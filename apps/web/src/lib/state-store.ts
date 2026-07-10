@@ -17,6 +17,7 @@ import type {
   ServerEvent,
   SessionPhase,
   SessionSnapshot,
+  WorldView,
 } from "@epicweaver/shared-types";
 
 export interface PendingDecision {
@@ -44,6 +45,8 @@ export interface ClientState {
   combat: CombatView | null;
   /** The scene's tactical grid (exploration; combat carries its own in `combat`). */
   map: CombatMapView | null;
+  /** The party's world graph + current location (Tier-1 travel). */
+  world: WorldView | null;
   combatLog: string[];
   presence: Record<string, "connected" | "disconnected">;
   narration: string;
@@ -66,6 +69,7 @@ const initial: ClientState = {
   characters: [],
   combat: null,
   map: null,
+  world: null,
   combatLog: [],
   presence: {},
   narration: "",
@@ -118,6 +122,7 @@ class Store {
       characters: snap.characters,
       combat: snap.combat ?? null,
       map: snap.map ?? null,
+      world: snap.world ?? null,
       rules: snap.rules ?? null,
     });
   }

@@ -416,6 +416,26 @@ input {
 .recap-panel h2 { color: var(--accent); margin: 0 0 0.5rem; }
 .recap-panel .next-hook { opacity: 0.9; margin-top: 0.75rem; }
 
+/* --- World / scene-graph travel (Table side panel) --- */
+.world-panel { margin-bottom: 0.75rem; }
+.world-panel h3 { color: var(--accent); margin: 0 0 0.4rem; }
+.world-here { display: flex; flex-direction: column; gap: 0.15rem; margin: 0 0 0.5rem; }
+.world-here-name { font-weight: 700; color: var(--accent); }
+.world-here-blurb { font-size: 0.82rem; opacity: 0.8; line-height: 1.4; }
+.world-exits { display: flex; flex-direction: column; gap: 0.4rem; }
+.world-travel {
+  text-align: left;
+  background: var(--panel);
+  color: #f3e8dc;
+  border: 1px solid #4a3a30;
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.world-travel:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.world-travel:disabled { opacity: 0.5; cursor: not-allowed; }
+
 /* --- Admin session list --- */
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .session-list { list-style: none; padding: 0; margin: 0.5rem 0 0; display: flex; flex-direction: column; gap: 0.5rem; }

@@ -136,6 +136,29 @@ export async function updateSessionPhase(
   return toSession(result.rows[0]!);
 }
 
+/** The party's current world-location key (null = the world's start location). */
+export async function getSessionLocationKey(
+  sessionId: string,
+): Promise<string | null> {
+  const row = await queryOne<{ current_location: string | null }>(
+    `select current_location from session where id = $1`,
+    [sessionId],
+  );
+  return row?.current_location ?? null;
+}
+
+/** Move the party to a world location (scene-graph travel). */
+export async function updateSessionLocation(
+  client: PoolClient,
+  sessionId: string,
+  locationKey: string,
+): Promise<void> {
+  await client.query(
+    `update session set current_location = $2 where id = $1`,
+    [sessionId, locationKey],
+  );
+}
+
 // --- Participants ---
 
 interface ParticipantRow {

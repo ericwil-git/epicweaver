@@ -1,0 +1,115 @@
+{
+  "id": "ashen-reach",
+  "start": "watchtower",
+  "locations": [
+    {
+      "key": "watchtower",
+      "name": "Broken Watchtower",
+      "blurb": "The failing watchtower at the edge of the Ashen Reach, wreathed in ember-light.",
+      "connections": ["old_road", "cellar"],
+      "map": {
+        "gridW": 12,
+        "gridH": 10,
+        "entryZone": [
+          { "x": 1, "y": 4 },
+          { "x": 1, "y": 5 },
+          { "x": 1, "y": 6 }
+        ],
+        "terrain": [
+          { "x": 5, "y": 4, "kind": "impassable" },
+          { "x": 6, "y": 4, "kind": "impassable" },
+          { "x": 7, "y": 4, "kind": "impassable" },
+          { "x": 5, "y": 5, "kind": "impassable" },
+          { "x": 7, "y": 5, "kind": "impassable" },
+          { "x": 5, "y": 6, "kind": "impassable" },
+          { "x": 6, "y": 6, "kind": "impassable" },
+          { "x": 7, "y": 6, "kind": "impassable" },
+          { "x": 6, "y": 2, "kind": "cover_partial" },
+          { "x": 6, "y": 3, "kind": "cover_partial" },
+          { "x": 4, "y": 8, "kind": "difficult" },
+          { "x": 5, "y": 8, "kind": "difficult" },
+          { "x": 4, "y": 9, "kind": "difficult" },
+          { "x": 5, "y": 9, "kind": "difficult" }
+        ]
+      },
+      "encounter": {
+        "placements": [
+          { "templateId": "ash_scout", "position": { "x": 9, "y": 3 } },
+          { "templateId": "ash_scout", "position": { "x": 9, "y": 7 } },
+          { "templateId": "ember_touched_brute", "position": { "x": 8, "y": 5 } },
+          { "templateId": "hollow_warden", "position": { "x": 6, "y": 5 }, "dormant": true }
+        ]
+      }
+    },
+    {
+      "key": "old_road",
+      "name": "The Old Road",
+      "blurb": "A rutted frontier road winding between Greenhollow and the watchtower.",
+      "connections": ["watchtower", "greenhollow"],
+      "map": {
+        "gridW": 12,
+        "gridH": 10,
+        "entryZone": [
+          { "x": 0, "y": 4 },
+          { "x": 0, "y": 5 },
+          { "x": 0, "y": 6 }
+        ],
+        "terrain": [
+          { "x": 4, "y": 3, "kind": "difficult" },
+          { "x": 5, "y": 3, "kind": "difficult" },
+          { "x": 6, "y": 6, "kind": "difficult" },
+          { "x": 7, "y": 6, "kind": "difficult" },
+          { "x": 3, "y": 7, "kind": "cover_partial" },
+          { "x": 8, "y": 2, "kind": "cover_partial" }
+        ]
+      }
+    },
+    {
+      "key": "greenhollow",
+      "name": "Greenhollow",
+      "blurb": "A frontier village of turf-roofed cottages, its folk anxious about the failing wards.",
+      "connections": ["old_road"],
+      "map": {
+        "gridW": 12,
+        "gridH": 10,
+        "entryZone": [
+          { "x": 1, "y": 4 },
+          { "x": 1, "y": 5 },
+          { "x": 1, "y": 6 }
+        ],
+        "terrain": [
+          { "x": 4, "y": 2, "kind": "impassable" },
+          { "x": 5, "y": 2, "kind": "impassable" },
+          { "x": 8, "y": 6, "kind": "impassable" },
+          { "x": 9, "y": 6, "kind": "impassable" },
+          { "x": 6, "y": 4, "kind": "cover_partial" },
+          { "x": 6, "y": 5, "kind": "cover_partial" }
+        ]
+      }
+    },
+    {
+      "key": "cellar",
+      "name": "Watchtower Cellar",
+      "blurb": "A cramped stone cellar beneath the watchtower, thick with dust and old wards.",
+      "connections": ["watchtower"],
+      "map": {
+        "gridW": 12,
+        "gridH": 10,
+        "entryZone": [
+          { "x": 0, "y": 4 },
+          { "x": 0, "y": 5 }
+        ],
+        "terrain": [
+          { "x": 3, "y": 3, "kind": "impassable" },
+          { "x": 3, "y": 6, "kind": "impassable" },
+          { "x": 6, "y": 3, "kind": "impassable" },
+          { "x": 6, "y": 6, "kind": "impassable" },
+          { "x": 9, "y": 3, "kind": "impassable" },
+          { "x": 9, "y": 6, "kind": "impassable" },
+          { "x": 5, "y": 8, "kind": "difficult" },
+          { "x": 6, "y": 8, "kind": "difficult" }
+        ]
+      }
+    }
+  ]
+}

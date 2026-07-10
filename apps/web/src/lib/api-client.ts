@@ -19,8 +19,7 @@ import type {
   JoinResponse,
   ListSessionsResponse,
   MoveTokenRequest,
-  SelectCharacterResponse,
-  Session,
+  SelectCharacterResponse,  Session,
   SessionListItem,
   SessionSnapshot,
   StartSessionResponse,
@@ -30,6 +29,8 @@ import type {
   ExplorationActionRequest,
   ExplorationActionOutcome,
   ExplorationActionResponse,
+  WorldView,
+  TravelResponse,
 } from "@epicweaver/shared-types";
 
 async function request<T>(
@@ -228,6 +229,14 @@ export const api = {
       { method: "POST", body: JSON.stringify(body) },
     );
     return r.combat;
+  },
+
+  async travel(sessionId: string, to: string): Promise<WorldView> {
+    const r = await request<TravelResponse>(
+      `/api/sessions/${sessionId}/travel`,
+      { method: "POST", body: JSON.stringify({ to }) },
+    );
+    return r.world;
   },
 
   async selectCharacter(

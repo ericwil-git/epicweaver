@@ -7,6 +7,7 @@
 
 import {
   ashesArchetypes,
+  ashesWorld,
 } from "@epicweaver/seed-content";
 import type {
   Character,
@@ -14,6 +15,7 @@ import type {
   Session,
   SessionPhase,
   SessionSnapshot,
+  WorldView,
 } from "@epicweaver/shared-types";
 import { withTransaction } from "../persistence/db.js";
 import { appendEvent, replayEvents } from "../persistence/event-log.js";
@@ -32,6 +34,7 @@ import {
   listCampaignCharacters,
   listCharactersForSession,
   listParticipants,
+  getSessionLocationKey,
   updateSessionPhase,
 } from "../persistence/sessions.js";
 import { assertTransition, PhaseError } from "./phase-machine.js";
@@ -42,8 +45,7 @@ import { makeEphemeralEvent } from "../realtime/envelope.js";
 export class SessionError extends Error {
   override readonly name = "SessionError";
   constructor(
-    message: string,
-    readonly statusCode = 400,
+    message: string,    readonly statusCode = 400,
   ) {
     super(message);
   }
@@ -304,6 +306,20 @@ export async function recruitCharacter(args: {
 }
 
 /** Build a full snapshot for a (re)joining participant (§16.4 session.state). */
+/** Project the world graph for clients, marking the party's current location. */
+export function worldViewFor(currentKey: string): WorldView {
+  return {
+    currentKey,
+    locations: ashesWorld.locations.map((l) => ({
+      key: l.key,
+      name: l.name,
+      blurb: l.blurb,
+      connections: l.connections,
+      current: l.key === currentKey,
+    })),
+  };
+}
+
 export async function buildSnapshot(
   sessionId: string,
 ): Promise<SessionSnapshot> {
@@ -326,9 +342,10 @@ export async function buildSnapshot(
   const { listCharacterInstances, getMapInstance } = await import(
     "../persistence/combat.js"
   );
-  const [instances, mapInstance] = await Promise.all([
+  const [instances, mapInstance, locationKey] = await Promise.all([
     listCharacterInstances(sessionId),
     getMapInstance(sessionId),
+    getSessionLocationKey(sessionId),
   ]);
   const instByChar = new Map(instances.map((i) => [i.characterId, i] as const));
   const overlaidCharacters = characters.map((c) => {
@@ -364,6 +381,7 @@ export async function buildSnapshot(
           },
         }
       : {}),
+    world: worldViewFor(locationKey ?? ashesWorld.start),
     currentSceneId: session.currentSceneId,
     lastSeq: session.lastSeq,
     rules: {

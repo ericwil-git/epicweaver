@@ -26,6 +26,7 @@ import type {
   TokenKind,
   TurnOrderEntry,
   Uuid,
+  WorldView,
 } from "@epicweaver/shared-types";
 import {
   CryptoRng,
@@ -49,12 +50,15 @@ import {
   type InitiativeActor,
 } from "@epicweaver/rules-engine";
 import { withTransaction } from "../persistence/db.js";
+import type { PoolClient } from "pg";
 import { appendEvent } from "../persistence/event-log.js";
 import {
   getCharacter,
   getSession,
+  getSessionLocationKey,
   listCharactersForSession,
   listParticipants,
+  updateSessionLocation,
   updateSessionPhase,
 } from "../persistence/sessions.js";
 import {
@@ -96,10 +100,15 @@ import {
 } from "./equipment.js";
 import { heroAttackBonus, heroDamageExpr } from "./hero-attack.js";
 import { resolveRulesProfile } from "./rules-profile.js";
-import { SessionError, buildSnapshot } from "./session-service.js";
+import { SessionError, buildSnapshot, worldViewFor } from "./session-service.js";
 import { awardExperience } from "./character-progression-service.js";
 import { parseCombatCommand } from "./combat-command.js";
-import { ashesCreatures, ashesEncounter, ashesMap } from "@epicweaver/seed-content";
+import {
+  ashesCreatures,
+  ashesEncounter,
+  ashesWorld,
+  type WorldLocation,
+} from "@epicweaver/seed-content";
 
 /** Fallback enemy cap when a profile omits one. */
 const MAX_ENEMIES = 3;
@@ -158,27 +167,66 @@ async function broadcastSnapshot(sessionId: string): Promise<void> {
   hub.broadcastToCentral(sessionId, event);
 }
 
+/** The world location the party currently stands in (defaults to the start). */
+async function currentLocation(sessionId: string): Promise<WorldLocation> {
+  const key = (await getSessionLocationKey(sessionId)) ?? ashesWorld.start;
+  return (
+    ashesWorld.locations.find((l) => l.key === key) ??
+    ashesWorld.locations.find((l) => l.key === ashesWorld.start)!
+  );
+}
+
 /**
- * Lay down the scene's tactical grid for exploration (before any combat): create
- * the MapInstance, stand heroes in the entry zone, and seed fog-of-war around
- * them. Idempotent — a no-op once a map exists (combat reuses/replaces it).
+ * Create a location's tactical grid, stand the heroes in its entry zone, and
+ * seed fog around them — one transaction. Shared by scene entry + travel.
+ */
+async function layScene(
+  client: PoolClient,
+  sessionId: string,
+  location: WorldLocation,
+  characters: { id: string; currentHp: number; maxHp: number }[],
+): Promise<void> {
+  await createMapInstance(client, {
+    sessionId,
+    gridW: location.map.gridW,
+    gridH: location.map.gridH,
+    terrain: location.map.terrain,
+  });
+  const grid = { gridW: location.map.gridW, gridH: location.map.gridH };
+  const seen: GridPosition[] = [];
+  for (const [i, c] of characters.entries()) {
+    await ensureCharacterInstance(client, {
+      sessionId,
+      characterId: c.id,
+      currentHp: c.currentHp,
+      maxHp: c.maxHp,
+    });
+    const tile = location.map.entryZone[i % location.map.entryZone.length];
+    if (tile) {
+      await updateCharacterInstancePosition(client, sessionId, c.id, tile);
+      seen.push(tile);
+    }
+  }
+  await updateMapRevealed(client, sessionId, mergeReveal([], grid, seen));
+}
+
+/**
+ * Lay down the current location's tactical grid for exploration: create the
+ * MapInstance, stand heroes in the entry zone, and seed fog around them.
+ * Idempotent — a no-op once a map exists, but a leftover map with no fog (e.g.
+ * from a fight) gets re-fogged around current positions.
  */
 export async function ensureSceneMap(sessionId: string): Promise<void> {
   const existing = await getMapInstance(sessionId);
   const characters = await listCharactersForSession(sessionId);
   if (characters.length === 0) return;
-  const grid = { gridW: ashesMap.gridW, gridH: ashesMap.gridH };
-  const entryZone = ashesMap.entryZone;
+  const location = await currentLocation(sessionId);
+  const grid = { gridW: location.map.gridW, gridH: location.map.gridH };
 
-  // A map already exists (e.g. left over from a fight). Keep positions, but if it
-  // carries no fog (combat reveals everything), seed fog around where the heroes
-  // now stand so exploration starts appropriately shrouded.
   if (existing) {
     if (existing.revealed.length > 0) return;
     const insts = await listCharacterInstances(sessionId);
-    const centers = insts
-      .filter((i) => i.position)
-      .map((i) => i.position!);
+    const centers = insts.filter((i) => i.position).map((i) => i.position!);
     if (centers.length === 0) return;
     await withTransaction((client) =>
       updateMapRevealed(client, sessionId, mergeReveal([], grid, centers)),
@@ -187,30 +235,49 @@ export async function ensureSceneMap(sessionId: string): Promise<void> {
     return;
   }
 
-  await withTransaction(async (client) => {
-    await createMapInstance(client, {
-      sessionId,
-      gridW: ashesMap.gridW,
-      gridH: ashesMap.gridH,
-      terrain: ashesMap.terrain,
-    });
-    const seen: GridPosition[] = [];
-    for (const [i, c] of characters.entries()) {
-      await ensureCharacterInstance(client, {
-        sessionId,
-        characterId: c.id,
-        currentHp: c.currentHp,
-        maxHp: c.maxHp,
-      });
-      const tile = entryZone[i % entryZone.length];
-      if (tile) {
-        await updateCharacterInstancePosition(client, sessionId, c.id, tile);
-        seen.push(tile);
-      }
-    }
-    await updateMapRevealed(client, sessionId, mergeReveal([], grid, seen));
-  });
+  await withTransaction((client) =>
+    layScene(client, sessionId, location, characters),
+  );
   await broadcastSnapshot(sessionId);
+}
+
+/**
+ * Travel the party to a directly-connected world location: swap the tactical
+ * grid, place the heroes at its entry, clear lingering foes, and narrate.
+ * Blocked during an active fight.
+ */
+export async function travel(sessionId: string, to: string): Promise<WorldView> {
+  const state = await getCombatState(sessionId);
+  if (state?.active) {
+    throw new SessionError("Finish the fight before you travel.", 409);
+  }
+  const here = await currentLocation(sessionId);
+  if (here.key === to) return worldViewFor(here.key);
+  if (!here.connections.includes(to)) {
+    throw new SessionError("You can't travel there from here.", 409);
+  }
+  const target = ashesWorld.locations.find((l) => l.key === to);
+  if (!target) throw new SessionError("Unknown location", 404);
+
+  const characters = await listCharactersForSession(sessionId);
+  await withTransaction(async (client) => {
+    await updateSessionLocation(client, sessionId, target.key);
+    await clearCreatureInstances(client, sessionId);
+    await layScene(client, sessionId, target, characters);
+    await appendEvent(client, sessionId, "party.traveled", {
+      from: here.key,
+      to: target.key,
+    });
+  });
+  getActiveHub()?.broadcastToSession(
+    sessionId,
+    makeEphemeralEvent("notification", sessionId, {
+      kind: "info",
+      body: `The party travels to ${target.name}.`,
+    }),
+  );
+  await broadcastSnapshot(sessionId);
+  return worldViewFor(target.key);
 }
 
 interface Combatant {
@@ -742,15 +809,20 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
 
   const previousPhase = session.phase;
 
-  // Resolve the encounter's tactical map + creature placements. Placements
-  // reference creature KEYS ("ash_scout"); the DB stores templates by name, so
-  // bridge key → name (seed) → template row. Dormant foes sit out the opener.
+  // The fight happens at the party's current world location: its map + its
+  // authored foes (falling back to the seed encounter if the location has none).
+  const location = await currentLocation(sessionId);
+  const placements = location.encounter?.placements ?? ashesEncounter.placements;
+
+  // Resolve creature placements. Placements reference creature KEYS
+  // ("ash_scout"); the DB stores templates by name, so bridge key → name (seed)
+  // → template row. Dormant foes sit out the opener.
   const cap = profile.maxEnemies ?? MAX_ENEMIES;
   const templateByName = new Map(templates.map((t) => [t.name, t] as const));
   const nameByKey = new Map(ashesCreatures.map((c) => [c.key, c.name] as const));
   type SpawnEntry = { template: (typeof templates)[number]; position?: GridPosition };
   type PlacedEntry = { template: (typeof templates)[number]; position: GridPosition };
-  const placed: PlacedEntry[] = ashesEncounter.placements
+  const placed: PlacedEntry[] = placements
     .filter((p) => !p.dormant)
     .map((p) => {
       const name = nameByKey.get(p.templateId);
@@ -764,16 +836,16 @@ export async function startCombat(sessionId: string): Promise<CombatView> {
     placed.length > 0
       ? placed
       : templates.slice(0, cap).map((template) => ({ template }));
-  const entryZone = ashesMap.entryZone;
+  const entryZone = location.map.entryZone;
 
   await withTransaction(async (client) => {
     // Fresh encounter: clear leftover creatures and lay down the scene's grid.
     await clearCreatureInstances(client, sessionId);
     await createMapInstance(client, {
       sessionId,
-      gridW: ashesMap.gridW,
-      gridH: ashesMap.gridH,
-      terrain: ashesMap.terrain,
+      gridW: location.map.gridW,
+      gridH: location.map.gridH,
+      terrain: location.map.terrain,
     });
 
     // Ensure every hero has a per-session runtime instance (idempotent, so

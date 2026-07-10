@@ -41,10 +41,24 @@ export function TableRoute() {
   const recap = useClientState((s) => s.recap);
   const combat = useClientState((s) => s.combat);
   const sceneMap = useClientState((s) => s.map);
+  const world = useClientState((s) => s.world);
   const combatLog = useClientState((s) => s.combatLog);
   const levelUp = useClientState((s) => s.levelUp);
   const [recapBusy, setRecapBusy] = useState(false);
   const [beginBusy, setBeginBusy] = useState(false);
+  const [travelBusy, setTravelBusy] = useState<string | null>(null);
+
+  async function goTravel(key: string) {
+    if (!sessionId || travelBusy) return;
+    setTravelBusy(key);
+    try {
+      await api.travel(sessionId, key);
+    } catch {
+      /* transient; the snapshot broadcast keeps the world in sync */
+    } finally {
+      setTravelBusy(null);
+    }
+  }
   const [combatBusy, setCombatBusy] = useState(false);
 
   // Pre-play phases where the adventure hasn't started yet.
@@ -249,6 +263,38 @@ export function TableRoute() {
               </ul>
             </section>
           )}
+
+          {world && !combat?.active && (() => {
+            const here = world.locations.find((l) => l.key === world.currentKey);
+            if (!here) return null;
+            const byKey = new Map(world.locations.map((l) => [l.key, l] as const));
+            return (
+              <section className="world-panel">
+                <h3>World</h3>
+                <p className="world-here">
+                  <span className="world-here-name">{here.name}</span>
+                  <span className="world-here-blurb">{here.blurb}</span>
+                </p>
+                <div className="world-exits">
+                  {here.connections.map((k) => {
+                    const dest = byKey.get(k);
+                    if (!dest) return null;
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        className="world-travel"
+                        disabled={travelBusy !== null}
+                        onClick={() => void goTravel(k)}
+                      >
+                        {travelBusy === k ? "Traveling…" : `Travel · ${dest.name}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })()}
 
           <h3>Party</h3>
           <ul className="party-list">
