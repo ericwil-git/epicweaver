@@ -205,6 +205,14 @@ export interface CombatView {
   order: CombatActorView[];
   /** The tactical map, when the scene has one instantiated. */
   map?: CombatMapView;
+  /** Tiles the ACTIVE actor can currently move to (server-computed path budget). */
+  reachable?: GridPosition[];
+}
+
+/** Move a token to a tile on the tactical grid (validated against movement budget). */
+export interface MoveTokenRequest {
+  actorId: Uuid;
+  to: GridPosition;
 }
 
 /** The immediate outcome of a single attack, returned to the attacker. */

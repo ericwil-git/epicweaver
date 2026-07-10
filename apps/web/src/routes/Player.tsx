@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import type { AbilityDef, InventoryItem } from "@epicweaver/shared-types";
+import type { AbilityDef, GridPosition, InventoryItem } from "@epicweaver/shared-types";
 import { useClientState, store } from "../lib/state-store.js";
 import { useRealtime } from "../lib/useRealtime.js";
 import { api } from "../lib/api-client.js";
@@ -18,6 +18,7 @@ import { DicePanel } from "../components/DicePanel.js";
 import { DMControls } from "../components/DMControls.js";
 import { CombatActions } from "../components/CombatActions.js";
 import { ConditionBadges } from "../components/ConditionBadges.js";
+import { MapGrid } from "../components/MapGrid.js";
 import {
   TAB_ORDER,
   TAB_META,
@@ -291,6 +292,18 @@ export function PlayerRoute() {
     sendText(`I move ${word}.`);
   }
 
+  // Tactical tap-to-move on the grid (combat). The server validates reach.
+  const [moveNote, setMoveNote] = useState<string | null>(null);
+  async function moveTo(pos: GridPosition) {
+    if (!sessionId || !mine) return;
+    setMoveNote(null);
+    try {
+      await api.moveToken(sessionId, mine.id, pos);
+    } catch (e) {
+      setMoveNote(e instanceof Error ? e.message : "Couldn't move there.");
+    }
+  }
+
   // Use a support ability during exploration (heal / self ward).
   const [supportBusy, setSupportBusy] = useState<string | null>(null);
   const [supportNote, setSupportNote] = useState<string | null>(null);
@@ -508,32 +521,57 @@ export function PlayerRoute() {
         {mine && tab === "move" && (
           <div className="ptab pmove">
             <h3 className="ptab-h">Movement</h3>
-            <p className="pmuted">
-              {combat?.active
-                ? isMyTurn
-                  ? `Up to ${mine.movement} tiles this turn.`
-                  : `Waiting for ${activeName}.`
-                : `Roam freely — up to ${mine.movement} tiles.`}
-            </p>
-            <div className="pdpad">
-              {DIRS.map((d) => (
-                <button
-                  key={d.key}
-                  type="button"
-                  className="pdpad-btn"
-                  style={{ gridColumn: d.col, gridRow: d.row }}
-                  onClick={() => moveDir(d.word)}
-                  disabled={phase === null || (combat?.active && !isMyTurn)}
-                  aria-label={`Move ${d.word}`}
-                >
-                  {d.label}
-                </button>
-              ))}
-              <div className="pdpad-hub" style={{ gridColumn: 2, gridRow: 2 }}>
-                {mine.movement}
-              </div>
-            </div>
-            <p className="pmuted center">Tap a direction to move; the DM narrates the result.</p>
+            {combat?.map ? (
+              <>
+                <p className="pmuted center">
+                  {isMyTurn
+                    ? `Tap a glowing tile to move (up to ${mine.movement} tiles).`
+                    : `Round ${combat.round} · waiting for ${activeName}.`}
+                </p>
+                <div className="pmap-wrap">
+                  <MapGrid
+                    gridW={combat.map.gridW}
+                    gridH={combat.map.gridH}
+                    terrain={combat.map.terrain}
+                    tokens={combat.order
+                      .filter((a) => a.position && !a.defeated)
+                      .map((a) => ({
+                        id: a.actorId,
+                        label: a.name,
+                        kind: a.kind,
+                        position: a.position!,
+                      }))}
+                    highlight={isMyTurn ? combat.reachable ?? [] : []}
+                    onCellClick={isMyTurn ? moveTo : undefined}
+                    selfId={mine.id}
+                  />
+                </div>
+                {moveNote && <p className="pmuted center">{moveNote}</p>}
+              </>
+            ) : (
+              <>
+                <p className="pmuted">Roam freely — up to {mine.movement} tiles.</p>
+                <div className="pdpad">
+                  {DIRS.map((d) => (
+                    <button
+                      key={d.key}
+                      type="button"
+                      className="pdpad-btn"
+                      style={{ gridColumn: d.col, gridRow: d.row }}
+                      onClick={() => moveDir(d.word)}
+                      disabled={phase === null}
+                      aria-label={`Move ${d.word}`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                  <div className="pdpad-hub" style={{ gridColumn: 2, gridRow: 2 }}>
+                    {mine.movement}
+                  </div>
+                </div>
+                <p className="pmuted center">Tap a direction to move; the DM narrates the result.</p>
+              </>
+            )}
           </div>
         )}
 

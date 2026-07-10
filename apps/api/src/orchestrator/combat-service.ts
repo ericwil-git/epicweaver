@@ -36,6 +36,8 @@ import {
   conditionDamageModifier,
   conditionDefenseBonus,
   creatureStatsForTier,
+  findPath,
+  reachableTiles,
   resolveAttack,
   resolveStat,
   rollDamage,
@@ -72,6 +74,7 @@ import {
   updateCharacterInstancePosition,
   updateCreatureConditions,
   updateCreatureHp,
+  updateCreaturePosition,
 } from "../persistence/combat.js";
 import { getActiveHub } from "../realtime/active-hub.js";
 import { makeEphemeralEvent } from "../realtime/envelope.js";
@@ -289,6 +292,28 @@ export async function buildCombatView(
     };
   });
 
+  // Reachable tiles for the ACTIVE actor: what the current mover can step to,
+  // honoring terrain cost + other tokens (the phone highlights these to move).
+  let reachable: GridPosition[] | undefined;
+  const activePos = combat.activeActorId
+    ? byId.get(combat.activeActorId)?.position
+    : null;
+  if (mapInstance && combat.activeActorId && activePos) {
+    const budget =
+      creatures.find((c) => c.id === combat.activeActorId)?.movement ??
+      characters.find((c) => c.id === combat.activeActorId)?.movement ??
+      0;
+    const blocked = [...byId.entries()]
+      .filter(([id, v]) => id !== combat.activeActorId && !v.defeated && v.position)
+      .map(([, v]) => v.position!);
+    reachable = reachableTiles(
+      { terrain: mapInstance.terrain, gridW: mapInstance.gridW, gridH: mapInstance.gridH },
+      activePos,
+      budget,
+      blocked,
+    );
+  }
+
   return {
     active: combat.active,
     round: combat.round,
@@ -303,6 +328,7 @@ export async function buildCombatView(
           },
         }
       : {}),
+    ...(reachable ? { reachable } : {}),
   };
 }
 
@@ -778,6 +804,92 @@ export async function attack(
         })()
       : await resolveTurnsUntilHero(sessionId, attackerId, state.round, profile);
   return { combat, outcome };
+}
+
+/**
+ * Move a token on the tactical grid. Validates the destination is reachable
+ * within the mover's movement budget (terrain cost + other tokens block the
+ * path), persists the new tile, and broadcasts the updated view. Movement does
+ * NOT end the turn — the attack/action is separate; strict per-turn movement
+ * accounting (spend-down of the budget across multiple steps) is a follow-up.
+ */
+export async function moveToken(input: {
+  sessionId: string;
+  actorId: string;
+  to: GridPosition;
+}): Promise<CombatView> {
+  const { sessionId, actorId, to } = input;
+  const state = await getCombatState(sessionId);
+  if (!state || !state.active) throw new SessionError("No active combat", 409);
+  if (state.activeActorId !== actorId) {
+    throw new SessionError("It is not that token's turn", 409);
+  }
+  const map = await getMapInstance(sessionId);
+  if (!map) throw new SessionError("No tactical map for this scene", 409);
+
+  const [creatures, charInstances, characters] = await Promise.all([
+    listCreatureInstances(sessionId),
+    listCharacterInstances(sessionId),
+    listCharactersForSession(sessionId),
+  ]);
+
+  // Resolve the mover: creature or character, with its position + speed.
+  let from: GridPosition | null = null;
+  let budget = 0;
+  let kind: "creature" | "character";
+  const creature = creatures.find((c) => c.id === actorId);
+  if (creature) {
+    from = creature.position;
+    budget = creature.movement;
+    kind = "creature";
+  } else {
+    const inst = charInstances.find((i) => i.characterId === actorId);
+    const sheet = characters.find((c) => c.id === actorId);
+    if (!inst || !sheet) throw new SessionError("Unknown token", 409);
+    from = inst.position;
+    budget = sheet.movement;
+    kind = "character";
+  }
+  if (!from) throw new SessionError("Token has no position yet", 409);
+
+  // Everyone else (living) blocks the path and the destination tile.
+  const blocked: GridPosition[] = [
+    ...creatures
+      .filter((c) => c.id !== actorId && !c.defeated && c.position)
+      .map((c) => c.position!),
+    ...charInstances
+      .filter((i) => i.characterId !== actorId && !i.defeated && i.position)
+      .map((i) => i.position!),
+  ];
+
+  const path = findPath(
+    { terrain: map.terrain, gridW: map.gridW, gridH: map.gridH },
+    from,
+    to,
+    budget,
+    blocked,
+  );
+  if (!path.reachable) {
+    throw new SessionError("That tile is out of reach.", 409);
+  }
+
+  await withTransaction(async (client) => {
+    if (kind === "creature") {
+      await updateCreaturePosition(client, actorId, to);
+    } else {
+      await updateCharacterInstancePosition(client, sessionId, actorId, to);
+    }
+    await appendEvent(client, sessionId, "token.moved", {
+      actorId,
+      from,
+      to,
+      cost: path.cost,
+    });
+  });
+
+  const view = await buildCombatView(sessionId);
+  if (view) broadcastCombat(sessionId, view);
+  return view!;
 }
 
 /**

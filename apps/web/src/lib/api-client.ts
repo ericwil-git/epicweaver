@@ -15,8 +15,10 @@ import type {
   CombatView,
   CreateCampaignResponse,
   CreateSessionResponse,
+  GridPosition,
   JoinResponse,
   ListSessionsResponse,
+  MoveTokenRequest,
   SelectCharacterResponse,
   Session,
   SessionListItem,
@@ -211,6 +213,19 @@ export const api = {
     const r = await request<CombatActionResponse>(
       `/api/sessions/${sessionId}/combat/end`,
       { method: "POST" },
+    );
+    return r.combat;
+  },
+
+  async moveToken(
+    sessionId: string,
+    actorId: string,
+    to: GridPosition,
+  ): Promise<CombatView> {
+    const body: MoveTokenRequest = { actorId, to };
+    const r = await request<CombatActionResponse>(
+      `/api/sessions/${sessionId}/combat/move`,
+      { method: "POST", body: JSON.stringify(body) },
     );
     return r.combat;
   },

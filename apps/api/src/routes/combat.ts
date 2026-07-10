@@ -5,6 +5,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type {
   CombatActionResponse,
+  MoveTokenRequest,
   UseActionRequest,
   UseActionResponse,
 } from "@epicweaver/shared-types";
@@ -12,6 +13,7 @@ import {
   advanceCombatTurn,
   attack,
   endCombat,
+  moveToken,
   startCombat,
   useAction,
 } from "../orchestrator/combat-service.js";
@@ -52,6 +54,25 @@ export async function combatRoutes(app: FastifyInstance): Promise<void> {
       }
     },
   );
+
+  app.post<{
+    Params: { sessionId: string };
+    Body: MoveTokenRequest;
+  }>("/api/sessions/:sessionId/combat/move", async (req, reply) => {
+    const { actorId, to } = req.body ?? ({} as MoveTokenRequest);
+    if (!actorId || !to || typeof to.x !== "number" || typeof to.y !== "number") {
+      return reply
+        .code(400)
+        .send({ error: "bad_request", message: "actorId and to{x,y} are required" });
+    }
+    try {
+      const combat = await moveToken({ sessionId: req.params.sessionId, actorId, to });
+      const response: CombatActionResponse = { combat };
+      return reply.send(response);
+    } catch (err) {
+      return handleError(reply, err);
+    }
+  });
 
   app.post<{
     Params: { sessionId: string };
